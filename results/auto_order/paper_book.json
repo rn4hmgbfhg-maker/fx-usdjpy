@@ -1,6 +1,6 @@
 {
   "balance": 977899.0,
-  "next_id": 64,
+  "next_id": 65,
   "trades": {
     "P40": {
       "tag": "fxauto_long",
@@ -17,6 +17,14 @@
       "price": 161.86000061035156,
       "sl": 161.315,
       "tp": 162.95
+    },
+    "P64": {
+      "tag": "fxauto_swing",
+      "comment": "2026-12-18|1",
+      "units": 3000,
+      "price": 161.86000061035156,
+      "sl": 160.464,
+      "tp": null
     }
   },
   "closed": {
