@@ -1,14 +1,14 @@
 {
   "state": {
-    "position": 0,
-    "entry": null,
-    "stop": null,
-    "tp": null,
-    "units": 0,
-    "best": null,
-    "entry_date": null
+    "position": 1,
+    "entry": 161.7790069580078,
+    "stop": 161.037,
+    "tp": 163.264,
+    "units": 5000,
+    "best": 161.7790069580078,
+    "entry_date": "2026-12-19 07:00"
   },
-  "last_bar": "2026-12-19 05:00",
-  "last_close": 161.6649932861328,
-  "updated": "2026-12-19T06:49"
+  "last_bar": "2026-12-19 07:00",
+  "last_close": 161.7790069580078,
+  "updated": "2026-12-21T07:53"
 }
