@@ -1,6 +1,6 @@
 {
- "date": "2026-12-24",
- "at": "2026-12-24 07:04",
+ "date": "2026-12-25",
+ "at": "2026-12-25 07:04",
  "pairs": {
   "USDJPY": {
    "adopt": false,
@@ -16,7 +16,7 @@
    "pf": 1.14,
    "robust": 1.0,
    "n": 85,
-   "date": "2026-12-24"
+   "date": "2026-12-25"
   },
   "EURJPY": {
    "adopt": true,
@@ -26,13 +26,13 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.305,
-   "win_lo": 0.203,
-   "win_hi": 0.431,
-   "pf": 1.15,
-   "robust": 1.08,
-   "n": 59,
-   "date": "2026-12-24"
+   "win": 0.29,
+   "win_lo": 0.192,
+   "win_hi": 0.413,
+   "pf": 1.08,
+   "robust": 1.06,
+   "n": 62,
+   "date": "2026-12-25"
   },
   "GBPJPY": {
    "adopt": false,
@@ -43,28 +43,28 @@
    "trend_only": false,
    "good_hours": [],
    "win": 0.405,
-   "win_lo": 0.349,
-   "win_hi": 0.463,
+   "win_lo": 0.35,
+   "win_hi": 0.462,
    "pf": 0.84,
    "robust": 0.83,
-   "n": 284,
-   "date": "2026-12-24"
+   "n": 289,
+   "date": "2026-12-25"
   },
   "AUDJPY": {
    "adopt": false,
-   "method": "bb_rev",
-   "sl_k": 1.0,
-   "tp_k": 2.0,
+   "method": "ema_pull",
+   "sl_k": 1.5,
+   "tp_k": 1.0,
    "hold": 32,
-   "trend_only": true,
+   "trend_only": false,
    "good_hours": [],
-   "win": 0.402,
-   "win_lo": 0.314,
-   "win_hi": 0.497,
-   "pf": 1.11,
-   "robust": 0.85,
-   "n": 107,
-   "date": "2026-12-24"
+   "win": 0.412,
+   "win_lo": 0.336,
+   "win_hi": 0.493,
+   "pf": 0.92,
+   "robust": 0.83,
+   "n": 148,
+   "date": "2026-12-25"
   },
   "NZDJPY": {
    "adopt": false,
@@ -74,13 +74,13 @@
    "hold": 16,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.388,
-   "win_lo": 0.292,
-   "win_hi": 0.495,
-   "pf": 0.76,
-   "robust": 0.72,
-   "n": 85,
-   "date": "2026-12-24"
+   "win": 0.395,
+   "win_lo": 0.299,
+   "win_hi": 0.501,
+   "pf": 0.78,
+   "robust": 0.76,
+   "n": 86,
+   "date": "2026-12-25"
   },
   "CADJPY": {
    "adopt": false,
@@ -90,13 +90,13 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.439,
-   "win_lo": 0.299,
-   "win_hi": 0.59,
-   "pf": 0.97,
-   "robust": 0.73,
-   "n": 41,
-   "date": "2026-12-24"
+   "win": 0.452,
+   "win_lo": 0.312,
+   "win_hi": 0.601,
+   "pf": 1.03,
+   "robust": 0.84,
+   "n": 42,
+   "date": "2026-12-25"
   },
   "CHFJPY": {
    "adopt": true,
@@ -108,13 +108,13 @@
    "good_hours": [
     18
    ],
-   "win": 0.458,
-   "win_lo": 0.348,
-   "win_hi": 0.573,
-   "pf": 1.14,
-   "robust": 1.07,
-   "n": 72,
-   "date": "2026-12-24"
+   "win": 0.467,
+   "win_lo": 0.358,
+   "win_hi": 0.578,
+   "pf": 1.19,
+   "robust": 1.06,
+   "n": 75,
+   "date": "2026-12-25"
   },
   "EURUSD": {
    "adopt": false,
@@ -124,13 +124,13 @@
    "hold": 32,
    "trend_only": false,
    "good_hours": [],
-   "win": 0.406,
-   "win_lo": 0.356,
-   "win_hi": 0.459,
+   "win": 0.403,
+   "win_lo": 0.353,
+   "win_hi": 0.455,
    "pf": 0.8,
    "robust": 0.79,
-   "n": 342,
-   "date": "2026-12-24"
+   "n": 350,
+   "date": "2026-12-25"
   },
   "GBPUSD": {
    "adopt": true,
@@ -140,29 +140,29 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.474,
-   "win_lo": 0.376,
-   "win_hi": 0.573,
-   "pf": 1.08,
+   "win": 0.469,
+   "win_lo": 0.372,
+   "win_hi": 0.568,
+   "pf": 1.06,
    "robust": 1.05,
-   "n": 95,
-   "date": "2026-12-24"
+   "n": 96,
+   "date": "2026-12-25"
   },
   "AUDUSD": {
    "adopt": false,
-   "method": "rsi_rev",
-   "sl_k": 1.0,
-   "tp_k": 2.0,
+   "method": "bb_rev",
+   "sl_k": 1.5,
+   "tp_k": 1.0,
    "hold": 16,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.436,
-   "win_lo": 0.314,
-   "win_hi": 0.567,
-   "pf": 0.97,
-   "robust": 0.96,
-   "n": 55,
-   "date": "2026-12-24"
+   "win": 0.483,
+   "win_lo": 0.381,
+   "win_hi": 0.586,
+   "pf": 1.14,
+   "robust": 0.9,
+   "n": 87,
+   "date": "2026-12-25"
   },
   "EURGBP": {
    "adopt": false,
@@ -172,13 +172,13 @@
    "hold": 32,
    "trend_only": false,
    "good_hours": [],
-   "win": 0.306,
-   "win_lo": 0.227,
-   "win_hi": 0.398,
-   "pf": 0.63,
+   "win": 0.312,
+   "win_lo": 0.233,
+   "win_hi": 0.404,
+   "pf": 0.64,
    "robust": 0.59,
-   "n": 108,
-   "date": "2026-12-24"
+   "n": 109,
+   "date": "2026-12-25"
   }
  },
  "gate": {
@@ -242,7 +242,7 @@
    "n": 23,
    "win": 0.478,
    "pips": 13.1,
-   "yen": 2120,
+   "yen": 2121,
    "pf": 1.2,
    "pred": 0.485,
    "ok": true
