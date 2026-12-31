@@ -379,6 +379,14 @@ def run(out_dir=None, force_research=False):
                            base=base, force=force_research)
     except Exception as e:  # noqa: BLE001
         print(f"終値研究 失敗（既定の条件で続行）: {e}")
+    if research:   # 1日1回：ボードの答えに使っている決まり（scalp_core・2026-12-31固定）の成績を積み上げ、第二の脳へ渡す要点に足す
+        try:
+            import scalp_core
+            core = scalp_core.run(base, now, _yahoo, PAIRS)
+            with open(os.path.join(out_dir, "research_note.md"), "a", encoding="utf-8") as f:
+                f.write(scalp_core.note_md(core))
+        except Exception as e:  # noqa: BLE001
+            print(f"固定した決まりの記録 失敗: {e}")
     try:
         params = json.load(open(os.path.join(out_dir, "params.json"), encoding="utf-8"))
     except (OSError, ValueError):
