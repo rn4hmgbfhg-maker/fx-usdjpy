@@ -9,7 +9,10 @@ HTMLは自己完結（外部は Google Fonts の数字用書体CSSだけ。読�
 ライト/ダーク両テーマ・モバイルファースト。
 2026-10-13 ビジュアル改修: 上から「今日の発注→指示書の原文→ポジションとリスク→分析・スキャル→
 ファンダ→成績→記録・研究」の順。カードはすべて .grid の直下（boardText＝AI分析の材料の約束）。
-二次的な長文は .clamp（高さ制限・innerText には残る）で畳み、<details> で新しく畳むのは #scalp 内だけ。
+二次的な長文は .clamp（高さ制限・innerText には残る）で畳む。
+2027-01-01 画面の作り直し: 見出し（h2.grp）ごとにタブで切り替える（今日・建玉・スキャル・ファンダ・成績・記録・連絡）。
+見た目と新しい部品は board_ui.py、実績と検証の照合は track_record.py。boardText は全タブと details[data-ai] を
+開いた状態で文字を集めるので、AI分析の材料は従来どおり全欄ぶん入る。
 """
 import html
 import json
@@ -28,6 +31,8 @@ from strategies import (donchian, donchian_exit_levels,  # noqa: E402
 import perf  # noqa: E402
 import swap  # noqa: E402
 import events  # noqa: E402
+import board_ui as ui  # noqa: E402
+import track_record  # noqa: E402
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R = lambda *p: os.path.join(BASE_DIR, *p)  # noqa: E731
@@ -37,65 +42,7 @@ OUT_HTML = R("results", "dashboard_web.html")
 # 普通の文字列（f-string でも r 文字列でもない）なので波かっこは1重・バックスラッシュは書かない。
 # 色は4系統を混ぜない＝方向（買＝朱／売＝藍）・結果（益＝緑／損＝紅）・要対応（琥珀の塗り＋濃い文字）・
 # 構造（紺・灰）。白抜き文字は使わない（明暗どちらのテーマでも文字のコントラスト比4.5以上）。
-BOARD_CSS = """
-/* ===== トークン（明るい値は素の :root。暗い値は :not([data-theme="light"]) で守る） ===== */
-:root {
-  color-scheme: light;
-  --ground:#F2F5F8; --panel:#FFFFFF; --raised:#F6F8FA; --chipbg:#EBF0F5;
-  --line:#D5DDE6; --line-strong:#8393A6;
-  --ink:#13233A; --sub:#4A596B;
-  --navy:#1F4E79; --gold:#875E00;
-  --act:#F2B73A; --act-ink:#2A1D00; --act-bg:#FFF6DC;
-  --buy:#B53A0A; --buy-bg:#FDEEE6; --sell:#1D5FB0; --sell-bg:#E8F0FB;
-  --up:#12763A; --down:#B4173F;
-  --info-bg:#E6EFF8; --info-ink:#173E63;
-  --warn-bg:#FFF3D1; --warn-ink:#5E4200; --warn-line:#E0B23A;
-  --alert-bg:#FDEBEE; --alert-ink:#8F1630; --alert-line:#E79AAB;
-  --btn:#1F4E79; --btn-ink:#FFFFFF; --focus:#1D5FB0;
-  --pair-uj:#1F4E79; --pair-eu:#0E6B66; --pair-ej:#8A4B0F; --pair-gj:#6B3FA0;
-  --f-ui:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","BIZ UDPGothic","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans JP",sans-serif;
-  --f-num:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,"Hiragino Sans","BIZ UDGothic",monospace;
-  --f-slip:"BIZ UDGothic","Osaka-Mono","MS Gothic","Noto Sans Mono CJK JP",ui-monospace,"SF Mono",Menlo,monospace;
-  --fs-cap:.75rem; --fs-note:.8125rem; --fs-body:.9375rem; --fs-lead:1.0625rem;
-  --fs-h2:1.3125rem; --fs-xl:1.375rem; --fs-key:1.5rem; --fs-hero:2rem;
-  --lh-body:1.7; --lh-tight:1.3;
-  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
-  --r1:4px; --r2:8px; --r3:12px;
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  color-scheme: dark;
-  --ground:#0B1420; --panel:#121E2E; --raised:#172536; --chipbg:#1B2A3E;
-  --line:#263A52; --line-strong:#5A7090;
-  --ink:#E6EDF5; --sub:#A3B3C6;
-  --navy:#8FB6DE; --gold:#E8C060;
-  --act:#E9B53E; --act-ink:#1E1500; --act-bg:#2D2410;
-  --buy:#FF9466; --buy-bg:#3A2117; --sell:#8AB2F4; --sell-bg:#172A4A;
-  --up:#5CC98A; --down:#F57D95;
-  --info-bg:#16304C; --info-ink:#C3DAF2;
-  --warn-bg:#33290F; --warn-ink:#F3D27B; --warn-line:#8A6A1E;
-  --alert-bg:#3A1A22; --alert-ink:#FFB3C0; --alert-line:#8C3A4A;
-  --btn:#8FB6DE; --btn-ink:#0B1420; --focus:#8FB6DE;
-  --pair-uj:#8FB6DE; --pair-eu:#5CC9BE; --pair-ej:#E0A458; --pair-gj:#C3A2F0;
-} }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --ground:#0B1420; --panel:#121E2E; --raised:#172536; --chipbg:#1B2A3E;
-  --line:#263A52; --line-strong:#5A7090;
-  --ink:#E6EDF5; --sub:#A3B3C6;
-  --navy:#8FB6DE; --gold:#E8C060;
-  --act:#E9B53E; --act-ink:#1E1500; --act-bg:#2D2410;
-  --buy:#FF9466; --buy-bg:#3A2117; --sell:#8AB2F4; --sell-bg:#172A4A;
-  --up:#5CC98A; --down:#F57D95;
-  --info-bg:#16304C; --info-ink:#C3DAF2;
-  --warn-bg:#33290F; --warn-ink:#F3D27B; --warn-line:#8A6A1E;
-  --alert-bg:#3A1A22; --alert-ink:#FFB3C0; --alert-line:#8C3A4A;
-  --btn:#8FB6DE; --btn-ink:#0B1420; --focus:#8FB6DE;
-  --pair-uj:#8FB6DE; --pair-eu:#5CC9BE; --pair-ej:#E0A458; --pair-gj:#C3A2F0;
-}
-/* 計算済みのコントラスト比（文字/背景）
-   明: ink/panel 15.8・sub/chipbg 6.3・act-ink/act 9.1・buy/buy-bg 5.2・sell/sell-bg 5.5・up/chipbg 5.0・down/panel 6.7・gold/panel 5.8・info 9.5・warn 8.4・alert 7.9・btn 8.7
-   暗: ink/panel 14.2・sub/chipbg 6.8・act 9.6・buy/buy-bg 6.9・sell/sell-bg 6.7・up/chipbg 7.0・down/chipbg 5.7・gold 9.7・info 9.4・alert 9.2・btn 8.7（すべて4.5以上） */
-
+BOARD_CSS = ui.TOKENS + """
 /* ===== 基本 ===== */
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none !important}
@@ -126,9 +73,9 @@ header.top .inst.sub .rate,header.top .inst.eq .eqv{font-family:var(--f-num);fon
 .inst .live-d{font-family:var(--f-num);font-size:var(--fs-cap);font-weight:600}
 .abtn.live{background:var(--down);color:var(--btn-ink)}   /* 2026-10-15 落合さん指示「赤いボタン」。文字色は明暗とも4.5以上 */   /* レートの基準（日足終値）。ラベルを短く保って折り返さない */
 @media (max-width:559px){.inst.eq{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--s3)} .inst.eq .inst-l{flex-basis:100%}}
-.dlv{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dlv{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .dlv-l{font-size:var(--fs-note);font-weight:700;color:var(--sub)}
-.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--sub);font-size:var(--fs-note);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--sub);font-size:var(--fs-note);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill.done{background:var(--info-bg);color:var(--info-ink);border-color:transparent}
 .pill.wait{border-style:dashed}
 .pill.late,.pill.miss{background:var(--alert-bg);color:var(--alert-ink);border-color:var(--alert-line)}
@@ -136,7 +83,7 @@ header.top .inst.sub .rate,header.top .inst.eq .eqv{font-family:var(--f-num);fon
 
 /* ===== バナー（クラス banner は維持） ===== */
 .banner{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:var(--s1) var(--s3);margin:var(--s2) 0;padding:var(--s3) var(--s4);border:1px solid transparent;border-radius:var(--r2);font-size:var(--fs-body);font-weight:700;line-height:1.5}
-.banner::before{content:"";width:10px;height:10px;margin-top:7px;background:currentColor}
+.banner::before{content:"";width:10px;height:10px;margin-top:8px;background:currentColor}
 .banner.act{background:var(--act);color:var(--act-ink)}
 .banner.ok{background:var(--info-bg);color:var(--info-ink)}
 .banner.flash{background:var(--panel);color:var(--navy);border:1px dashed var(--line-strong)}
@@ -146,11 +93,11 @@ header.top .inst.sub .rate,header.top .inst.eq .eqv{font-family:var(--f-num);fon
 .banner .go::after{content:"今日の発注へ ↓"}
 
 /* ===== ページ内リンクの帯（.grid の外＝AIの材料外） ===== */
-nav.jump{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:var(--s2) calc(-1*var(--s4)) var(--s3);padding:var(--s2) var(--s4);background:var(--ground);border-bottom:1px solid var(--line)}
+nav.jump{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:var(--s2) calc(-1*var(--s4)) var(--s3);padding:var(--s2) var(--s4);background:var(--ground);border-bottom:1px solid var(--line)}
 nav.jump::-webkit-scrollbar{display:none}
 /* 右端のぼかし（横に動かせる合図）。帯の右端に貼り付き、最後まで送ると空白に重なって消える */
-nav.jump::after{content:"";position:sticky;right:calc(-1*var(--s4));flex:none;width:32px;margin-left:-6px;background:linear-gradient(90deg,transparent,var(--ground) 70%);pointer-events:none}
-nav.jump a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:var(--fs-note);font-weight:700;text-decoration:none}
+nav.jump::after{content:"";position:sticky;right:calc(-1*var(--s4));flex:none;width:32px;margin-left:-8px;background:linear-gradient(90deg,transparent,var(--ground) 70%);pointer-events:none}
+nav.jump a{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:var(--fs-note);font-weight:700;text-decoration:none}
 nav.jump a:hover{border-color:var(--navy)}
 nav.jump .cnt{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 4px;border-radius:999px;background:var(--act);color:var(--act-ink);font-family:var(--f-num);font-size:var(--fs-cap)}
 
@@ -197,7 +144,7 @@ nav.jump .cnt{display:inline-grid;place-items:center;min-width:1.5em;height:1.5e
 .action.gold{color:var(--ink)} .action.gold::before{background:var(--act)}
 .action.flat{color:var(--sub);font-size:var(--fs-lead)} .action.flat::before{background:transparent;border:1.5px solid var(--line-strong)}
 @media (max-width:559px){.action{font-size:1.25rem}}
-.pos{display:inline-flex;align-items:center;padding:2px 10px;border-radius:var(--r1);font-size:var(--fs-body);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{display:inline-flex;align-items:center;padding:2px 12px;border-radius:var(--r1);font-size:var(--fs-body);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pos.buy{background:var(--buy-bg);color:var(--buy)}
 .pos.sell{background:var(--sell-bg);color:var(--sell)}
 .pos.flat{background:var(--chipbg);color:var(--sub)}
@@ -205,7 +152,7 @@ nav.jump .cnt{display:inline-grid;place-items:center;min-width:1.5em;height:1.5e
 .posline{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3);font-size:var(--fs-body)}
 .stop{color:var(--sub);font-variant-numeric:tabular-nums}
 .stop b{font-family:var(--f-num);font-weight:600;color:var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:baseline;gap:4px;padding:2px 8px;border:1px solid var(--line);border-radius:var(--r1);background:transparent;color:var(--sub);font-size:var(--fs-note);font-variant-numeric:tabular-nums;white-space:nowrap}
 .chip small{font-size:var(--fs-cap)}
 .chip.fav{color:var(--up);border-color:currentColor}
@@ -218,7 +165,7 @@ nav.jump .cnt{display:inline-grid;place-items:center;min-width:1.5em;height:1.5e
 .todo-row:first-child{border-top:0;padding-top:0}
 .todo-row > .badge{grid-area:pair;justify-self:start}
 .todo-sys{grid-area:sys;font-weight:700}
-.state{grid-area:st;justify-self:end;padding:2px 10px;border-radius:999px;font-size:var(--fs-note);font-weight:700;white-space:nowrap}
+.state{grid-area:st;justify-self:end;padding:2px 12px;border-radius:999px;font-size:var(--fs-note);font-weight:700;white-space:nowrap}
 .state.act{background:var(--act);color:var(--act-ink)}
 .state.done{background:var(--info-bg);color:var(--info-ink)}
 .state.none{background:var(--chipbg);color:var(--sub)}
@@ -235,15 +182,15 @@ nav.jump .cnt{display:inline-grid;place-items:center;min-width:1.5em;height:1.5e
 @media (min-width:1024px){.todo-row{grid-template-columns:5.5rem 11rem 8rem minmax(0,1fr);grid-template-areas:"pair sys st what" ". . . px"} .state{justify-self:start}}
 
 /* ===== 指示書の原文と高さ制限 ===== */
-pre.order{margin:0;padding:var(--s3) var(--s4);background:var(--raised);border:1px solid var(--line);border-left:4px solid var(--line-strong);border-radius:var(--r2);color:var(--ink);font-family:var(--f-slip);font-size:.8125rem;line-height:1.7;white-space:pre;overflow-x:auto;tab-size:4}
-@media (max-width:719px){pre.order{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem}}
+pre.order{margin:0;padding:var(--s3) var(--s4);background:var(--raised);border:1px solid var(--line);border-left:4px solid var(--line-strong);border-radius:var(--r2);color:var(--ink);font-family:var(--f-slip);font-size:14px;line-height:1.7;white-space:pre;overflow-x:auto;tab-size:4}
+@media (max-width:719px){pre.order{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}}
 .clamp{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
 .clamp > *{min-width:0}
 .clamp-t{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
 .clamp-b{max-height:var(--clamp-h,15rem);overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 3rem),transparent);mask-image:linear-gradient(#000 calc(100% - 3rem),transparent)}
 .clamp.c-xs{--clamp-h:5.5rem} .clamp.c-s{--clamp-h:10rem} .clamp.c-m{--clamp-h:16rem} .clamp.c-l{--clamp-h:28rem}
 .clamp-t:checked ~ .clamp-b{max-height:none;-webkit-mask-image:none;mask-image:none}
-.clamp-btn{justify-self:start;display:inline-flex;align-items:center;min-height:36px;padding:4px 14px;border:1px solid var(--line-strong);border-radius:999px;background:var(--panel);color:var(--navy);font-size:var(--fs-note);font-weight:700;cursor:pointer}
+.clamp-btn{justify-self:start;display:inline-flex;align-items:center;min-height:36px;padding:4px 16px;border:1px solid var(--line-strong);border-radius:999px;background:var(--panel);color:var(--navy);font-size:var(--fs-note);font-weight:700;cursor:pointer}
 .clamp-btn::after{content:"続きを表示 ▾"}
 .clamp-t:checked ~ .clamp-btn::after{content:"たたむ ▴"}
 #cl-order ~ .clamp-btn::after,#cl-order-eu ~ .clamp-btn::after{content:"発注カードまで全文を表示 ▾"}
@@ -257,7 +204,7 @@ pre.order{margin:0;padding:var(--s3) var(--s4);background:var(--raised);border:1
 .tile.side-buy{border-left:4px solid var(--buy)} .tile.side-sell{border-left:4px solid var(--sell)}
 .tile-s{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
 .kvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:var(--s2)}
-.kv{display:grid;align-content:start;gap:1px;min-width:0;padding:6px 10px;border-radius:var(--r2);background:var(--chipbg)}
+.kv{display:grid;align-content:start;gap:1px;min-width:0;padding:8px 12px;border-radius:var(--r2);background:var(--chipbg)}
 .kv .k{font-size:var(--fs-cap);font-weight:700;color:var(--sub)}
 .kv b{font-family:var(--f-num);font-size:var(--fs-lead);font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .kv b i{margin-left:2px;font-family:var(--f-ui);font-style:normal;font-size:var(--fs-cap);font-weight:400;color:var(--sub)}
@@ -266,8 +213,8 @@ pre.order{margin:0;padding:var(--s3) var(--s4);background:var(--raised);border:1
 .exit{display:grid;gap:4px;padding:var(--s2) var(--s3);border-left:4px solid var(--line-strong);border-radius:0 var(--r2) var(--r2) 0;background:var(--raised);font-size:var(--fs-note);line-height:1.6}
 .exit .exit-h{font-size:var(--fs-body)}
 .exit .exit-h b{font-family:var(--f-num);font-size:var(--fs-lead);font-weight:600}
-.exit .k{margin-right:6px;font-size:var(--fs-cap);font-weight:700;color:var(--sub)}
-.exit .first{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--r1);background:var(--act);color:var(--act-ink);font-size:var(--fs-cap);font-weight:700}
+.exit .k{margin-right:8px;font-size:var(--fs-cap);font-weight:700;color:var(--sub)}
+.exit .first{display:inline-block;margin-left:8px;padding:0 8px;border-radius:var(--r1);background:var(--act);color:var(--act-ink);font-size:var(--fs-cap);font-weight:700}
 .exit .nxt{color:var(--sub)}
 .exit.near{background:var(--alert-bg);border-left-color:var(--down)}
 .exit .alert{color:var(--alert-ink);font-weight:700}
@@ -284,13 +231,13 @@ pre.order{margin:0;padding:var(--s3) var(--s4);background:var(--raised);border:1
 .kpi .v .v{font-size:var(--fs-lead)}
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:var(--r2)}
 table{width:100%;border-collapse:collapse;font-size:var(--fs-note);font-variant-numeric:tabular-nums}
-th,td{padding:7px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);white-space:nowrap}
+th,td{padding:8px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);white-space:nowrap}
 tr:last-child td{border-bottom:0}
 th{background:var(--raised);color:var(--sub);font-size:var(--fs-cap);font-weight:700}
 td.n,th.n{text-align:right;font-family:var(--f-num)}
 td.w{white-space:normal;min-width:16em}
 @media (max-width:719px){.rr td.w{min-width:24em}}   /* スマホで評価の列が3〜4行に折れて行が間延びしないように */
-@media (max-width:559px){th,td{padding:6px 8px}}
+@media (max-width:559px){th,td{padding:8px 8px}}
 .tablewrap.sticky1 th:first-child,.tablewrap.sticky1 td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:1px 0 0 var(--line)}
 .tablewrap.sticky1 th:first-child{background:var(--raised)}
 
@@ -373,14 +320,14 @@ ANALYSIS_CSS = """
 .abtn.gold{background:var(--act);color:var(--act-ink)}
 .abtn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line-strong)}
 .abtn:disabled{opacity:.5;cursor:default}
-.abar select{min-height:40px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--r2);background:var(--panel);color:var(--ink);font-family:var(--f-ui);font-size:1rem}
+.abar select{min-height:40px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--r2);background:var(--panel);color:var(--ink);font-family:var(--f-ui);font-size:1rem}
 .hint{flex-basis:100%;margin:0;font-size:var(--fs-note);color:var(--sub)}
 .astatus{font-size:var(--fs-note);color:var(--sub)}
 .aout{font-size:var(--fs-body)}
 .aout h4{margin:var(--s4) 0 var(--s1);padding:0 0 4px;border:0;border-bottom:1px solid var(--line);font-size:var(--fs-body);font-weight:700;color:var(--navy)}
 .aout p{margin:4px 0}
 .aout ul{margin:4px 0;padding-left:1.2em}
-.aout li{margin:3px 0}
+.aout li{margin:4px 0}
 .aout .lead{padding:var(--s3);border-radius:var(--r2);background:var(--info-bg);color:var(--info-ink);font-size:var(--fs-lead);font-weight:700}
 .aout table td,.aout table th{white-space:normal;vertical-align:top}
 /* 2026-10-12: パターン表の倍率・金額が途中で折り返されて読みにくかった（ユーザー指摘）。
@@ -404,9 +351,9 @@ ANALYSIS_CSS = """
 .ladder{max-width:640px}
 .ladder .lv{stroke-width:2} .ladder .lv.up{stroke:var(--up)} .ladder .lv.down{stroke:var(--down)}
 .ladder .lv.ent{stroke:var(--ink);stroke-width:2.5} .ladder .lv.now{stroke:var(--sub);stroke-dasharray:5 4}
-.ladder .lt{font-size:13px;font-weight:700;fill:var(--sub)}
+.ladder .lt{font-size:14px;font-weight:700;fill:var(--sub)}
 .ladder .lt.up{fill:var(--up)} .ladder .lt.down{fill:var(--down)} .ladder .lt.ent{fill:var(--ink)}
-.ladder .lp{font-size:13px;fill:var(--ink);font-family:var(--f-num)}
+.ladder .lp{font-size:14px;fill:var(--ink);font-family:var(--f-num)}
 .ladder .zone-up{fill:var(--up);opacity:.10} .ladder .zone-down{fill:var(--down);opacity:.10}
 /* 分析時の値（入る値とほぼ同じ高さに来る）の文字と価格は、線の中央の空いた所へずらして重なりを避ける
    （JS の ladder() は変えない。分析時の値の線は最後に描かれ、その価格は .lt.now の直後の .lp） */
@@ -415,10 +362,10 @@ ANALYSIS_CSS = """
 .ladder .lt.now,.ladder .lt.now + .lp{paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
 @media (max-width:559px){.t-body{padding:var(--s3)} .ladder .lt,.ladder .lp{font-size:18px}}
 .t-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:var(--s2)}
-.t-kpis > div{display:grid;gap:2px;padding:var(--s2) 10px;border-radius:var(--r2);background:var(--chipbg)}
+.t-kpis > div{display:grid;gap:2px;padding:var(--s2) 12px;border-radius:var(--r2);background:var(--chipbg)}
 .t-kpis span,.t-kpis small{font-size:var(--fs-cap);color:var(--sub)}
 .t-kpis b{font-family:var(--f-num);font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
-.t-steps{margin:0;padding-left:1.4em;display:grid;gap:6px;font-size:var(--fs-body)}
+.t-steps{margin:0;padding-left:1.4em;display:grid;gap:8px;font-size:var(--fs-body)}
 .t-steps li::marker{font-weight:800;color:var(--gold)}
 .mono{font-family:var(--f-num)}
 /* スキャルのチャート（2026-10-13）: ローソク＋EMA＋ペーパートレード＋AIの案。色は既存トークンのみ */
@@ -431,15 +378,15 @@ ANALYSIS_CSS = """
 .sc-svg .sg{fill:var(--gold);stroke:var(--panel);stroke-width:1.5}
 .sc-eq .s4{fill:none;stroke:var(--ink);stroke-width:3}
 .sc-wrap{margin-top:var(--s3);border:1px solid var(--line);border-radius:var(--r3);background:var(--panel);padding:var(--s3)}
-.sc-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+.sc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .sc-tabs{display:flex;flex-wrap:wrap;gap:4px}
-.sc-tabs button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:999px;padding:3px 12px;font-size:var(--fs-cap);font-weight:700;cursor:pointer}
+.sc-tabs button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:var(--fs-cap);font-weight:700;cursor:pointer}
 .sc-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .sc-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-cap);color:var(--sub)}
 .sc-legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
-.sc-svg{width:100%;height:auto;display:block;margin-top:6px;touch-action:pan-y}
+.sc-svg{width:100%;height:auto;display:block;margin-top:8px;touch-action:pan-y}
 .sc-svg .gl{stroke:var(--line);stroke-width:1}
-.sc-svg .ax{font-size:11px;fill:var(--sub);font-family:var(--f-num)}
+.sc-svg .ax{font-size:14px;fill:var(--sub);font-family:var(--f-num)}
 .sc-svg .cu{fill:var(--up);stroke:var(--up)} .sc-svg .cd{fill:var(--down);stroke:var(--down)}
 .sc-svg .e20{fill:none;stroke:var(--navy);stroke-width:2} .sc-svg .e50{fill:none;stroke:var(--gold);stroke-width:2}
 .sc-svg .tb{fill:var(--buy);stroke:var(--panel);stroke-width:1.5} .sc-svg .ts{fill:var(--sell);stroke:var(--panel);stroke-width:1.5}
@@ -448,30 +395,30 @@ ANALYSIS_CSS = """
 .sc-svg .tl{stroke:var(--sub);stroke-width:1.2;stroke-dasharray:3 3}
 .sc-svg .ai{stroke:var(--ink);stroke-width:1.5} .sc-svg .ai.buy{fill:var(--buy)} .sc-svg .ai.sell{fill:var(--sell)} .sc-svg .ai.flat{fill:var(--panel)}
 .sc-svg .pl{stroke-width:1.5;stroke-dasharray:6 4} .sc-svg .pl.up{stroke:var(--up)} .sc-svg .pl.down{stroke:var(--down)} .sc-svg .pl.ent{stroke:var(--ink);stroke-dasharray:none}
-.sc-svg .pt{font-size:11px;font-weight:700;font-family:var(--f-num);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.sc-svg .pt{font-size:14px;font-weight:700;font-family:var(--f-num);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .sc-svg .pt.up{fill:var(--up)} .sc-svg .pt.down{fill:var(--down)} .sc-svg .pt.ent{fill:var(--ink)}
 .sc-svg .ch{stroke:var(--sub);stroke-width:1;stroke-dasharray:2 3}
-.sc-tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r2);padding:6px 8px;font-size:var(--fs-cap);line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:5}
+.sc-tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r2);padding:8px 8px;font-size:var(--fs-cap);line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:5}
 .sc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--s2);margin-top:var(--s3)}
-.sc-stats > div{padding:var(--s2) 10px;border-radius:var(--r2);background:var(--chipbg);display:grid;gap:2px}
+.sc-stats > div{padding:var(--s2) 12px;border-radius:var(--r2);background:var(--chipbg);display:grid;gap:2px}
 .sc-stats span{font-size:var(--fs-cap);color:var(--sub)} .sc-stats b{font-family:var(--f-num);font-size:1.15rem}
 .sc-stats small{font-size:var(--fs-cap);color:var(--sub)}
-.sc-eq{width:100%;height:auto;display:block;margin-top:6px}
-.sc-eq .gl{stroke:var(--line)} .sc-eq .z{stroke:var(--line-strong)} .sc-eq .ax{font-size:11px;fill:var(--sub);font-family:var(--f-num)}
+.sc-eq{width:100%;height:auto;display:block;margin-top:8px}
+.sc-eq .gl{stroke:var(--line)} .sc-eq .z{stroke:var(--line-strong)} .sc-eq .ax{font-size:14px;fill:var(--sub);font-family:var(--f-num)}
 .sc-eq .s1{fill:none;stroke:var(--navy);stroke-width:2} .sc-eq .s2{fill:none;stroke:var(--gold);stroke-width:2} .sc-eq .s3{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:5 3}
-.sc-eq .lb{font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--panel);stroke-width:4px;fill:var(--ink)}
+.sc-eq .lb{font-size:14px;font-weight:700;paint-order:stroke;stroke:var(--panel);stroke-width:4px;fill:var(--ink)}
 .t-warn{margin:0;padding:var(--s2) var(--s3);border-radius:var(--r2);background:var(--alert-bg);color:var(--alert-ink);font-weight:700}
 .t-lead{margin:0;font-weight:600}
-.t-trig{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.t-trig{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .t-trig li{padding:var(--s2) var(--s3);border:1px dashed var(--line-strong);border-radius:var(--r2);font-size:var(--fs-note)}
 .t-trig li::before{content:"□ ";color:var(--gold);font-weight:800}
 .t-foot{padding:var(--s2) var(--s4);border-top:1px solid var(--line);font-size:var(--fs-note);color:var(--sub)}
-.fc-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:var(--s2);margin-top:10px}
-.fc{display:grid;gap:2px;padding:var(--s2) 10px;border:1px solid var(--line);border-radius:var(--r2)}
+.fc-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:var(--s2);margin-top:12px}
+.fc{display:grid;gap:2px;padding:var(--s2) 12px;border:1px solid var(--line);border-radius:var(--r2)}
 .fc span,.fc small{font-size:var(--fs-cap);color:var(--sub)}
 .fc b{font-size:var(--fs-body)}
 .fc.buy b{color:var(--buy)} .fc.sell b{color:var(--sell)}
-.t-more{margin-top:10px} .t-more summary{font-weight:700;color:var(--navy)}
+.t-more{margin-top:12px} .t-more summary{font-weight:700;color:var(--navy)}
 """
 
 ANALYSIS_CARD = """
@@ -1021,10 +968,16 @@ ANALYSIS_JS = r"""
     var head = document.querySelector("header.top");
     if (head) parts.push(head.innerText);
     document.querySelectorAll(".banner").forEach(function (b) { parts.push(b.innerText); });
+    // 2027-01-01 タブ化: 隠れているタブと「詳しい数字」も材料に入れるため、集める間だけ開く
+    var wrap = document.querySelector(".wrap"), det = [];
+    wrap.classList.add("reading");
+    document.querySelectorAll(".grid details[data-ai]:not([open])").forEach(function (d) { d.open = true; det.push(d); });
     document.querySelectorAll(".grid > *").forEach(function (el) {
       if (el.id === "analysis" || el.id === "scalp") return;
       parts.push("■ " + el.innerText.trim());
     });
+    det.forEach(function (d) { d.open = false; });
+    wrap.classList.remove("reading");
     var t = parts.join("\n\n").replace(/\n{3,}/g, "\n\n");
     return t.length > 60000 ? t.slice(0, 60000) + "\n…（以下省略）" : t;
   }
@@ -1828,19 +1781,18 @@ INBOX_HTML = """
   <h4 class="fh">これまでの連絡と返事</h4>
   <div id="ib-list" class="ib-list"><p class="note">読み込み中…</p></div>
 </section>
-<button class="ib-fab" id="ib-fab" type="button" aria-label="タスクに伝える">💬 タスクに伝える</button>
 """
 
 INBOX_CSS = """
 .inbox{margin-top:var(--s4)}
 .ib-form{display:grid;gap:8px}
-.ib-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.ib-row{display:flex;flex-wrap:wrap;gap:8px 8px;align-items:center}
 .ib-l{font-size:var(--fs-cap);color:var(--sub);font-weight:700;min-width:3.5em}
 .ib-chips,.ib-tpl{display:flex;flex-wrap:wrap;gap:4px}
 .ib-chips button,.ib-tpl button{border:1px solid var(--line-strong);background:var(--raised);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:var(--fs-cap);font-weight:700;cursor:pointer}
 .ib-chips button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .ib-tpl button{border-style:dashed;font-weight:600}
-#ib-text{width:100%;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:var(--r2);padding:10px 12px;font:inherit;font-size:16px;background:var(--panel);color:var(--ink);resize:vertical;min-height:6em}
+#ib-text{width:100%;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:var(--r2);padding:12px 12px;font:inherit;font-size:16px;background:var(--panel);color:var(--ink);resize:vertical;min-height:6em}
 #ib-text:focus{outline:2px solid var(--navy);outline-offset:1px}
 .ib-foot{justify-content:space-between}
 .ib-chk{font-size:var(--fs-cap);color:var(--sub);display:flex;gap:4px;align-items:center}
@@ -1848,18 +1800,17 @@ INBOX_CSS = """
 .ib-target button{margin-left:4px;border:0;background:none;color:var(--sub);cursor:pointer}
 .ib-list{display:grid;gap:8px}
 .ib-item{border:1px solid var(--line);border-radius:var(--r2);padding:8px 12px;background:var(--panel)}
-.ib-item .ib-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:var(--fs-cap);color:var(--sub)}
+.ib-item .ib-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-cap);color:var(--sub)}
 .ib-item .ib-body{white-space:pre-wrap;margin-top:4px}
-.ib-item .ib-reply{margin-top:6px;padding:6px 10px;border-left:3px solid var(--navy);background:var(--raised);white-space:pre-wrap;font-size:var(--fs-note)}
+.ib-item .ib-reply{margin-top:8px;padding:8px 12px;border-left:3px solid var(--navy);background:var(--raised);white-space:pre-wrap;font-size:var(--fs-note)}
 .ib-st{display:inline-block;border-radius:999px;padding:0 8px;font-weight:700;border:1px solid var(--line-strong)}
 .ib-st.s-未読{background:var(--act);color:var(--act-ink);border-color:transparent}
 .ib-st.s-対応中{background:var(--info-bg);color:var(--info-ink);border-color:transparent}
 .ib-st.s-確認待ち{background:var(--alert-bg);color:var(--alert-ink);border-color:var(--alert-line)}
-.ib-item .ib-act{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.ib-item .ib-act{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ib-item .ib-act input{flex:1;min-width:10em;border:1px solid var(--line-strong);border-radius:var(--r2);padding:4px 8px;font:inherit;background:var(--panel);color:var(--ink)}
-.ib-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;border:0;border-radius:999px;padding:12px 18px;font-weight:800;font-size:.95rem;background:var(--ink);color:var(--panel);box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer}
-.ib-pin{margin-left:6px;border:1px solid var(--line);background:var(--raised);border-radius:999px;font-size:.72rem;padding:0 7px;cursor:pointer;vertical-align:middle;color:var(--sub)}
-@media print{.ib-fab,.ib-pin{display:none}}
+.ib-pin{margin-left:8px;border:1px solid var(--line);background:var(--raised);border-radius:999px;font-size:14px;padding:0 8px;cursor:pointer;vertical-align:middle;color:var(--sub)}
+@media print{.ib-pin{display:none}}
 """
 
 INBOX_JS = r"""
@@ -1892,16 +1843,16 @@ INBOX_JS = r"""
   }
   function openWith(sectionTitle) {
     target = sectionTitle || null; showTarget();
-    $("inbox").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.__fxTab) window.__fxTab("inbox");
+    $("inbox").scrollIntoView({ block: "start" });
     setTimeout(function () { text.focus(); }, 350);
   }
-  $("ib-fab").onclick = function () { openWith(null); };
   // 各カードの見出しに 💬 を付け、その欄を対象にして開けるようにする
   document.querySelectorAll(".card .card-head h2, .card .card-head h3, .card > h3, .card .tile-h h3").forEach(function (h) {
     if (h.closest("#inbox")) return;
     var b = document.createElement("button");
-    b.type = "button"; b.className = "ib-pin"; b.textContent = "💬"; b.title = "この欄についてタスクに伝える";
-    b.onclick = function (ev) { ev.preventDefault(); openWith(h.textContent.replace("💬", "").trim().slice(0, 40)); };
+    b.type = "button"; b.className = "ib-pin"; b.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M4 5h16v11H11l-5 4v-4H4z' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round'/></svg>"; b.setAttribute("aria-label", "この欄についてタスクに伝える"); b.title = "この欄についてタスクに伝える";
+    b.onclick = function (ev) { ev.preventDefault(); openWith(h.textContent.trim().slice(0, 40)); };
     h.appendChild(b);
   });
   function context() {
@@ -1910,7 +1861,7 @@ INBOX_JS = r"""
       var u = document.querySelector(".upd"); if (u) c.board_updated = u.textContent.trim();
       c.rates = Array.prototype.map.call(document.querySelectorAll(".inst"), function (e) { return e.innerText.replace(/\s+/g, " ").trim(); }).join(" ／ ");
       var y = window.scrollY + 80, seen = "";
-      document.querySelectorAll("h2.grp, .card h3, .card h2").forEach(function (h) { if (h.getBoundingClientRect().top + window.scrollY <= y) seen = h.textContent.replace("💬", "").trim(); });
+      document.querySelectorAll("h2.grp, .card h3, .card h2").forEach(function (h) { if (h.offsetParent && h.getBoundingClientRect().top + window.scrollY <= y) seen = h.textContent.trim(); });
       c.viewing = seen;
       var rs = $("a-risk"); if (rs) c.risk_mult = rs.value;
       var sp = $("s-pair"); if (sp) c.scalp_pair = sp.value;
@@ -1921,6 +1872,8 @@ INBOX_JS = r"""
     return c;
   }
   function render(items) {
+    var nb = $("ib-n"), wait = items.filter(function (m) { return m.status === "確認待ち"; }).length;
+    if (nb) { nb.textContent = wait; nb.hidden = !wait; nb.title = "返事待ち " + wait + "件"; }
     if (!items.length) { list.innerHTML = "<p class='note'>まだ連絡はありません。</p>"; return; }
     list.innerHTML = items.map(function (m) {
       var s = m.status || "未読";
@@ -2198,6 +2151,15 @@ def _kv(label, value, unit="", small="", cls="", alert=False):
             f'<b class="{cls}">{value}{unit_html}</b>{small_html}</span>')
 
 
+def _ver_chips(v, span):
+    """いま動いている設定そのものの検証値（track_record の計算）。取れない時は何も出さない。"""
+    if not v or not v.get("件数"):
+        return ""
+    pf = "－" if v["PF"] is None else f'{v["PF"]:.2f}'
+    return (f'<span class="chip">{span}の検証 PF {pf}<small>（利益÷損失）</small></span>'
+            f'<span class="chip">勝率 {v["勝率"]:.0%}</span><span class="chip">{v["件数"]:,}回</span>')
+
+
 def _bar_html(status):
     """デイトレ系カードに「判定に使った確定バー」を出す。
 
@@ -2276,14 +2238,14 @@ def _clamp(cid, size, inner, label="全文を表示"):
             f'<label for="{cid}" class="clamp-btn"></label></div>')
 
 
-def _op_todo(op):
+def _op_todo(op, dec=3):
     """order_json["操作"] の1件を「今日の発注」欄の表示用 (what_html, px_html) に変える。
 
     値はファイルのまま使う（計算しない）。下げる／上げるは変更前後の大小を比べるだけ。
     """
     def num(v):
         try:
-            return f"{float(v):.3f}"
+            return f"{float(v):.{dec}f}"
         except (TypeError, ValueError):
             return None
 
@@ -2343,12 +2305,11 @@ def _intraday_todo(name, status, st, pos, act_disp, cls):
             s_txt = f"{float(stop):.3f}" if stop else "—"
             t_txt = f"{float(tp):.3f}" if tp else "—"
             side = "買" if pos > 0 else "売"
-            what = (f'{act_disp}・{side} {int(st.get("units", 0) or 0):,}通貨・'
-                    f'逆指値 {s_txt}／利確 {t_txt} が置かれているか確認（最終判定 {upd_s}）')
+            what = f'{side} {int(st.get("units", 0) or 0):,}通貨・{act_disp}（最終判定 {upd_s}）'
         else:
             what = f'{act_disp}（ポジションなし・最終判定 {upd_s}）'
     px = ""
-    if state in ("act", "done"):
+    if state in ("act", "done") or pos:
         if stop:
             px += f'<span class="k">逆指値</span><span class="v">{float(stop):.3f}</span>'
         if tp:
@@ -2361,7 +2322,7 @@ _TODO_LABEL = {"act": "要作業", "done": "通知済み", "none": "作業なし
 
 
 def _today_html(rows, order_json, is_flash, action_count, near_exit, stale_day="",
-                basis_close=None):
+                basis_close=None, recs=None, tail=""):
     """最上段の「今日の発注」欄（2026-10-13 新設）。
 
     rows: [(状態 act/done/none/wait, "uj"|"eu", システム名, what_html, px_html[, 札の文字])]
@@ -2370,26 +2331,33 @@ def _today_html(rows, order_json, is_flash, action_count, near_exit, stale_day="
     「直近の発注」に替える（表示のみ。件数・要作業の判定は変えない）。
     near_exit: [(システム名, 決済ライン, 日足終値からのpips)]。同じ水準は1回にまとめる。
     """
-    lis = ""
+    recs = recs or {}
+    lis = {"act": "", "done": "", "none": ""}
+    waits = []
     for r in sorted(rows, key=lambda r: _TODO_ORDER.get(r[0], 9)):
         st, pair, name, what, px = r[:5]
         label = (r[5] if len(r) > 5 else "") or _TODO_LABEL.get(st, st)
-        eu = pair == "eu"
-        badge = ('<span class="badge pair eu">EUR/USD</span>' if eu
-                 else '<span class="badge pair ej">EUR/JPY</span>' if pair == "ej"
-                 else '<span class="badge pair gj">GBP/JPY</span>' if pair == "gj"
-                 else '<span class="badge pair">USD/JPY</span>')
+        if st == "wait" or (st == "none" and not px):   # 建玉も作業も無いシステムは1行にまとめる
+            waits.append(html.escape(name) + ("（指示書待ち）" if st == "wait" else ""))
+            continue
+        bc, code = {"eu": (" eu", "EUR/USD"), "ej": (" ej", "EUR/JPY"),
+                    "gj": (" gj", "GBP/JPY")}.get(pair, ("", "USD/JPY"))
+        if st == "act":      # 入力する値はその場でコピーできるボタンにする
+            px = re.sub(r'<span class="v">([^<]+)</span>',
+                        r'<button type="button" class="v cp" title="値をコピー">\1</button>', px)
         px_html = f'<span class="todo-px">{px}</span>' if px else ""
-        lis += (f'<li class="todo-row {st}">{badge}'
-                f'<span class="todo-sys">{html.escape(name)}</span>'
-                f'<span class="state {st}">{html.escape(label)}</span>'
-                f'<span class="todo-what">{what}</span>{px_html}</li>')
+        lis[st] += (f'<li class="todo-row {st}"><span class="badge pair{bc}">{code}</span>'
+                    f'<span class="todo-sys">{html.escape(name)}</span>'
+                    f'<span class="state {st}">{html.escape(label)}</span>'
+                    f'<span class="todo-what">{what}</span>{px_html}'
+                    f'{ui.rec_line(recs.get(name.replace(" ", "")))}</li>')
+    n_act = sum(1 for r in rows if r[0] == "act")
     nsys = len({r[2] for r in rows})
     stage = html.escape(str((order_json or {}).get("段階", "")))
     if order_json:
         d = str(order_json.get("日付", ""))[5:].replace("-", "/")
         params = (f'{html.escape(d)} {stage}の指示書'
-                  f'・作業 {action_count}件／{nsys}システム')
+                  f'・{nsys}システム')
     else:
         params = "発注データなし（原文を参照）"
     if stale_day:
@@ -2419,14 +2387,38 @@ def _today_html(rows, order_json, is_flash, action_count, near_exit, stale_day="
             parts.append(s)
         ne_html = (f'<p class="callout alert">⚠ 決済ライン接近：{"／".join(parts)}'
                    ' — 次の引けの終値で決済判定が入りうる（注文は置かない・翌朝の指示書を待つ）</p>')
-    cls = "card span2 today has-act" if action_count else "card span2 today"
+    cls = "card span2 today has-act" if n_act else "card span2 today"
+    day = str((order_json or {}).get("日付", "")) or date.today().isoformat()
+    if n_act:
+        sub = ("値をタップするとコピーできます。入力と送信は MATRIX TRADER で手動で行い、終わったら「済みにする」を押してください。"
+               if not is_flash else "まだ速報です。発注は8時すぎの最終確定を待ってください。")
+        verdict = f'<p class="verdict"><span id="vd-n">今日の作業は {n_act}件です</span><small id="vd-s">{sub}</small></p>'
+    else:
+        verdict = ('<p class="verdict">今日の発注作業はありません<small>'
+                   + ("建玉の逆指値と利確が、下の値で置かれているかだけ確認してください。" if lis["none"] else
+                      "建玉もありません。次の配信を待ってください。") + '</small></p>')
+    hold = (f'<h4 class="todo-h">保有中の建玉（逆指値・利確が置かれているか確認）</h4><ul class="todo">{lis["none"]}</ul>'
+            if lis["none"] else "")
+    done = (f'<h4 class="todo-h">通知済み（実施したか確認）</h4><ul class="todo">{lis["done"]}</ul>'
+            if lis["done"] else "")
+    wait = f'<p class="waits">待機中（作業なし）: {"、".join(waits)}</p>' if waits else ""
+    acts = f'<ul class="todo">{lis["act"]}</ul>' if lis["act"] else ""
     # 決済ライン接近の注意は行の一覧より前（スマホで2画面下に埋もれていた）
-    return (f'<section class="{cls}" id="today">'
+    return (f'<section class="{cls}" id="today" data-day="{html.escape(day)}">'
             f'<div class="card-head"><h3>{title}</h3><span class="params">{params}</span></div>'
-            f'{flash}{ne_html}'
+            f'{verdict}{flash}{ne_html}'
             '<p class="callout warn mult-flag">リスク倍率が1倍以外に設定されています。'
             '新規建ての数量は下の「注文指示書（原文）」の値（倍率を反映済み）を使ってください。</p>'
-            f'<ul class="todo">{lis}</ul></section>')
+            f'{acts}{done}{hold}{wait}{tail}</section>')
+
+
+def _ops_of(fname, full_name):
+    """ユーロドル・クロス円の発注データ（_発注_ の JSON）から、そのシステムの操作一覧を返す。"""
+    p = R("results", "orders", fname.replace("指示_", "発注_").replace(".txt", ".json"))
+    try:
+        return (json.load(open(p, encoding="utf-8")).get("操作") or {}).get(full_name) or []
+    except (OSError, ValueError):
+        return []
 
 
 _SC_METHODS = {"RSI行き過ぎの戻り": "rsi_rev", "ボリンジャー外→内の戻り": "bb_rev",
@@ -2628,7 +2620,7 @@ def _scalp_research_html(sr, pair_name="ドル円"):
            f'<th>回数</th><th>評価</th></tr>{cross}</table></div>' if cross else ""))
 
 
-def _eurusd_section(cfg):
+def _eurusd_section(cfg, recs=None):
     """ユーロドル（2通貨目・2026-10-12〜）の表示一式。
     戻り値: (ヘッダ用レート文字列, 運用カードHTML, 研究カードHTML, 指示書テキスト, 指示書ファイル名,
              今日の発注欄用の項目リスト)
@@ -2679,7 +2671,7 @@ def _eurusd_section(cfg):
         pos_html = ('<span class="pos flat">ポジションなし</span>' if not pos else
                     f'<span class="pos {"buy" if pos > 0 else "sell"}">{"買" if pos > 0 else "売"} {units:,.0f}通貨</span>')
         kvs = _kv("ストップ", "設定なし") if pos else ""
-        stop_v = None
+        stop_v, _t_pnl, _t_brief = None, None, ""
         if pos and st.get("stop"):
             stop, entry = float(st["stop"]), float(st.get("entry") or close)
             stop_v = stop
@@ -2689,6 +2681,8 @@ def _eurusd_section(cfg):
             tot_pnl += ppl + sy
             tot_risk += (w["損切り到達額円"] or 0) + sy
             _hit = w["損切り到達額円"] + sy
+            _t_pnl = ppl + sy
+            _t_brief = f'逆指値まで {w["損切り幅pips"]:.0f}pips。届いたら <b>{ui.yen(_hit)}</b>'
             kvs = (_kv("ストップ", f'{stop:.5f}')
                    + _kv("逆指値まで（日足終値から）", f'{w["損切り幅pips"]:.0f}', "pips")
                    + _kv("到達なら", f'{_hit:+,.0f}', "円", cls="up" if _hit >= 0 else "down")
@@ -2701,15 +2695,15 @@ def _eurusd_section(cfg):
         kvs_html = f'<div class="kvs">{kvs}</div>' if kvs else ""
         exit_html = (f'<div class="exit"><span class="k">決済ライン</span>{exit_txt}</div>'
                      if exit_txt else "")
-        cards.append(
-            f'<article class="card tile eu{_need}{_side}"><div class="tile-h">'
-            f'<h3>ユーロドル {html.escape(name)}</h3>'
-            '<span class="badges"><span class="badge pair eu">EUR/USD</span><span class="badge">日足</span></span>'
-            f'<span class="params">{html.escape(eng.describe(scfg))}・リスク{float(scfg["リスク率"]):.1%}</span></div>'
-            f'<div class="tile-s"><div class="action {cls}">{html.escape(act_disp)}</div>{pos_html}</div>'
-            f'{kvs_html}{exit_html}</article>')
+        cards.append(ui.tile(
+            f"card tile eu{_need}{_side}", f"ユーロドル {name}",
+            '<span class="badges"><span class="badge pair eu">EUR/USD</span><span class="badge">日足</span></span>',
+            f'{html.escape(eng.describe(scfg))}・リスク{float(scfg["リスク率"]):.1%}', cls, act_disp, pos_html,
+            _t_pnl, ui.gauge(pos, st.get("entry"), close, stop_v, dec=5), _t_brief, kvs_html + exit_html,
+            (recs or {}).get(f"ユーロドル{name}")))
         eu_items.append({"name": f"ユーロドル {name}", "act": act_disp, "cls": cls,
-                         "pos": pos, "units": units, "stop": stop_v})
+                         "pos": pos, "units": units, "stop": stop_v, "pnl": _t_pnl,
+                         "ops": _ops_of(fname, f"ユーロドル {name}") if fname else []})
     sr = {}
     if os.path.exists(R("results", "research_eurusd_latest.json")):
         try:
@@ -2754,8 +2748,8 @@ def _eurusd_section(cfg):
         _res_upd = str(sr.get("更新", ""))[:16].replace("T", " ")
         res_body = (
             f'<h4 class="fh">採用中の売買ルール（落合さん承認 2026-10-12）</h4><ul class="focus">{cfg_rows}</ul>'
-            f'<div class="tablewrap"><table><tr><th>システム</th><th>勝率</th><th>PF</th><th>PF前半/後半</th>'
-            f'<th>最大下落</th><th>回数</th></tr>{rows}</table></div>'
+            + (f'<div class="tablewrap"><table><tr><th>システム</th><th>勝率</th><th>PF</th><th>PF前半/後半</th>'
+               f'<th>最大下落</th><th>回数</th></tr>{rows}</table></div>' if rows else "") +
             f'<p class="note">※ドル円型のドンチャン（トレンド追随）はユーロドルでは後半（2019年〜）PF{dj[0].get("PF後", "—")}'
             f'で負け越すため不採用。ユーロドルは「長期線の向きに沿った押し目・戻り」が効く通貨。</p>'
             f'<h4 class="fh">ドル円との関係（2大通貨の連動）</h4>'
@@ -2778,7 +2772,7 @@ def _eurusd_section(cfg):
     return head, op_html, res_html, text, fname, eu_items
 
 
-def _yenpair_ops(cfg, pair):
+def _yenpair_ops(cfg, pair, recs=None):
     """クロス円（ユーロ円・ポンド円＝2026-10-15 落合さん承認で運用開始）の運用タイル一式。
     ユーロドルの _eurusd_section の運用部分と同じ作り。戻り値: (運用HTML, 指示書テキスト, ファイル名, 今日の発注の項目)"""
     NM = {"eurjpy": "ユーロ円", "gbpjpy": "ポンド円"}[pair]
@@ -2826,7 +2820,7 @@ def _yenpair_ops(cfg, pair):
         units = float(st.get("units") or 0)
         pos_html = ('<span class="pos flat">ポジションなし</span>' if not pos else
                     f'<span class="pos {"buy" if pos > 0 else "sell"}">{"買" if pos > 0 else "売"} {units:,.0f}通貨</span>')
-        kvs, stop_v = "", None
+        kvs, stop_v, _t_pnl, _t_brief = "", None, None, ""
         if pos and st.get("stop"):
             stop, entry = float(st["stop"]), float(st.get("entry") or close)
             stop_v = stop
@@ -2836,6 +2830,8 @@ def _yenpair_ops(cfg, pair):
             tot_pnl += ppl + sy
             tot_risk += (w["損切り到達額円"] or 0) + sy
             _hit = w["損切り到達額円"] + sy
+            _t_pnl = ppl + sy
+            _t_brief = f'逆指値まで {w["損切り幅pips"]:.0f}pips。届いたら <b>{ui.yen(_hit)}</b>'
             kvs = (_kv("ストップ", f'{stop:.3f}')
                    + _kv("逆指値まで（日足終値から）", f'{w["損切り幅pips"]:.0f}', "pips")
                    + _kv("到達なら", f'{_hit:+,.0f}', "円", cls="up" if _hit >= 0 else "down")
@@ -2846,15 +2842,15 @@ def _yenpair_ops(cfg, pair):
         _side = " side-buy" if pos > 0 else " side-sell" if pos < 0 else ""
         kvs_html = f'<div class="kvs">{kvs}</div>' if kvs else ""
         exit_html = (f'<div class="exit"><span class="k">決済ライン</span>{exit_txt}</div>' if exit_txt else "")
-        cards.append(
-            f'<article class="card tile {BCLS}{_need}{_side}"><div class="tile-h">'
-            f'<h3>{NM} {html.escape(name)}</h3>'
-            f'<span class="badges"><span class="badge pair {BCLS}">{CODE}</span><span class="badge">日足</span></span>'
-            f'<span class="params">{html.escape(eng.describe(scfg))}・リスク{float(scfg["リスク率"]):.1%}</span></div>'
-            f'<div class="tile-s"><div class="action {cls}">{html.escape(act_disp)}</div>{pos_html}</div>'
-            f'{kvs_html}{exit_html}</article>')
+        cards.append(ui.tile(
+            f"card tile {BCLS}{_need}{_side}", f"{NM} {name}",
+            f'<span class="badges"><span class="badge pair {BCLS}">{CODE}</span><span class="badge">日足</span></span>',
+            f'{html.escape(eng.describe(scfg))}・リスク{float(scfg["リスク率"]):.1%}', cls, act_disp, pos_html,
+            _t_pnl, ui.gauge(pos, st.get("entry"), close, stop_v), _t_brief, kvs_html + exit_html,
+            (recs or {}).get(f"{NM}{name}")))
         items.append({"name": f"{NM} {name}", "act": act_disp, "cls": cls, "pos": pos,
-                      "units": units, "stop": stop_v, "pair": BCLS, "nm": NM, "dec": 3})
+                      "units": units, "stop": stop_v, "pair": BCLS, "nm": NM, "dec": 3, "pnl": _t_pnl,
+                      "ops": _ops_of(fname, f"{NM} {name}") if fname else []})
     risk_line = (f'<p class="note">{NM}建玉の合計: 含み {tot_pnl:+,.0f}円／全ストップ到達で {tot_risk:+,.0f}円'
                  f'（ドル円の「リスクと損益」とは別計上）</p>') if state else ""
     _swc = ecfg.get("スワップポイント") or {}
@@ -2879,6 +2875,10 @@ def _yenpair_section(cfg, pair="eurjpy"):
     except (OSError, ValueError):
         return "", ""
     close = sr.get("終値")
+    try:    # 2027-01-01: 研究の終値は日次研究が失敗した日に古いまま残る（12/18の値が元日まで出ていた）
+        close = float(pd.read_csv(R("data", f"{pair}_daily.csv"))["Close"].iloc[-1])
+    except (OSError, ValueError, KeyError, IndexError):
+        pass
     NM = sr.get("通貨ペア") or {"eurjpy": "ユーロ円", "gbpjpy": "ポンド円"}.get(pair, pair)
     CODE = {"eurjpy": "EUR/JPY", "gbpjpy": "GBP/JPY"}.get(pair, pair.upper())
     LEG, CUR = sr.get("脚", "ユーロドル"), sr.get("通貨", "ユーロ")
@@ -2926,10 +2926,10 @@ def _yenpair_section(cfg, pair="eurjpy"):
                      f' → 最良「{html.escape(best_k)}」スコア{best.get("スコア")}（PF{best.get("PF全")}・{best.get("取引数")}回）'
                      f'＝{html.escape(v.get("判定", ""))}</li>')
     upd = str(sr.get("更新", ""))[:16].replace("T", " ")
-    status = (f"採用済み（{(cfg.get(NM) or {}).get('採用日', '')}〜・朝6〜8時の指示書で配信。上の『ポジションとリスク』に運用タイル）" if adopted
+    status = (f"採用済み（{(cfg.get(NM) or {}).get('採用日', '')}〜・朝6〜8時の指示書で配信。「建玉」タブに運用タイル）" if adopted
               else "研究のみ。売買ルールは<b>未採用</b>（採用は落合さんの判断。発注カード・指示書はまだ出ない）")
     body = (
-        f'<p class="note">状態: {status}。毎朝8時の日次研究で更新。</p>'
+        f'<p class="note">状態: {status}。研究の更新日は右上。</p>'
         f'<h4 class="fh">採用候補（日足・15年）</h4><ul class="focus">{cand}</ul>'
         f'<h4 class="fh">型ごとの最良（前半〜2018／後半2019〜のPFの小さい方で選ぶ）</h4>'
         f'<div class="tablewrap"><table><tr><th>型</th><th>最良の設定</th><th>勝率</th><th>PF（前半/後半）</th>'
@@ -2982,6 +2982,13 @@ def build():
     # 実現損益・勝率・PF・取引回数のどれにも入らず「決済しても成績が
     # 変わらない」状態になっていた（ユーザー指摘）。
     trades = perf.load_all()
+    # 2027-01-01 実績と検証の照合（表示専用）。計算できない時も既存の欄は出す
+    try:
+        track = track_record.build(cfg, px, trades)
+        recs = {r["システム"]: r for r in track["行"]}
+    except Exception as e:                                   # noqa: BLE001
+        print(f"実績の点検を作れません: {type(e).__name__}: {e}")
+        track, recs = None, {}
     research = _read_csv(R("results", "research_log.csv"), ["日付", "判定"])
     pair_log = _read_csv(R("results", "pair_scan_log.csv"), ["実行日", "判定"])
 
@@ -3047,23 +3054,23 @@ def build():
     # 2026-10-15 クロス円の運用（落合さん承認）。ユーロドルと同じく別計上・指示書は別枠
     yp_op_html, yp_order_html, yp_items = "", "", []
     for _pr in ("eurjpy", "gbpjpy"):
-        _op, _tx, _fn, _its = _yenpair_ops(cfg, _pr)
+        _op, _tx, _fn, _its = _yenpair_ops(cfg, _pr, recs)
         yp_op_html += _op
         yp_items += _its
         if _tx:
             _nm = _its[0]["nm"] if _its else _pr
-            yp_order_html += (f'<section class="card span2 orderbox" id="order-{_pr}"><div class="card-head">'
-                              f'<h3>本日の{_nm}注文指示書（{"最終確定" if "確定" in _fn else "速報・参考"}）</h3></div>'
-                              + _clamp(f"cl-order-{_pr}", "c-l", f'<pre class="order">{html.escape(_tx)}</pre>',
+            yp_order_html += (f'<section class="card half orderbox" id="order-{_pr}"><div class="card-head">'
+                              f'<h3>{_nm}の注文指示書（{"最終確定" if "確定" in _fn else "速報・参考"}）</h3></div>'
+                              + _clamp(f"cl-order-{_pr}", "c-s", f'<pre class="order">{html.escape(_tx)}</pre>',
                                        f"{_nm}指示書の全文を表示") + '</section>')
-    eu_head, eu_op_html, eu_res_html, eu_text, eu_fname, eu_items = _eurusd_section(cfg)
+    eu_head, eu_op_html, eu_res_html, eu_text, eu_fname, eu_items = _eurusd_section(cfg, recs)
     eu_items = eu_items + yp_items          # 2026-10-15 クロス円も「今日の発注」に並べる（件数は別枠）
     # pre.order の要素・クラス・本文はそのまま（JS が倍率で書き換え、Drive へ書き出す）。
     # 並びはドル円の指示書の直後（Drive 調整版の連結順＝ドル円→ユーロドルを保つ）。
-    eu_order_html = ('<section class="card span2 orderbox" id="order-eu"><div class="card-head">'
-                     '<h3>本日のユーロドル注文指示書'
+    eu_order_html = ('<section class="card half orderbox" id="order-eu"><div class="card-head">'
+                     '<h3>ユーロドルの注文指示書'
                      f'（{"最終確定" if "確定" in eu_fname else "速報・参考"}）</h3></div>'
-                     + _clamp("cl-order-eu", "c-l",
+                     + _clamp("cl-order-eu", "c-s",
                               f'<pre class="order">{html.escape(eu_text)}</pre>',
                               "ユーロドル指示書の全文を表示")
                      + '</section>') if eu_text else ""
@@ -3376,11 +3383,11 @@ def build():
         else:
             if pos:
                 _stp = f'{float(st["stop"]):.3f}円' if st.get("stop") else "（未設定）"
-                _what = (f'{act_disp}・{"買" if pos > 0 else "売"} '
-                         f'{int(st.get("units", 0)):,}通貨・逆指値 {_stp} が置かれているか確認')
+                _what = f'{"買" if pos > 0 else "売"} {int(st.get("units", 0)):,}通貨・{act_disp}'
+                _hpx = f'<span class="k">逆指値</span><span class="v">{_stp.replace("円", "")}</span>'
             else:
-                _what = f'{act_disp}（ポジションなし）'
-            today_rows.append(("none", "uj", name, html.escape(_what), "",
+                _what, _hpx = f'{act_disp}（ポジションなし）', ""
+            today_rows.append(("none", "uj", name, html.escape(_what), _hpx,
                                "確認のみ" if pos else ""))
         _tile_cls = "card tile"
         if cls in ("buy", "sell", "gold"):
@@ -3391,21 +3398,21 @@ def build():
                    '<span class="badge">日足</span>'
                    + ('<span class="badge new">本日新規</span>' if _new_today else "")
                    + '</span>')
-        sys_cards.append(f"""
-<article class="{_tile_cls}">
-  <div class="tile-h"><h3>{html.escape(name)}</h3>{_badges}
-    <span class="params">{html.escape(params)}</span></div>
-  <div class="tile-s"><div class="action {cls}">{html.escape(act_disp)}</div>{pos_html}</div>
-  <div class="kvs">{kvs}</div>
-  {exit_html}
-  <div class="chips">
-    <span class="chip">15年検証 PF {m['プロフィットファクター']:.2f}<small>（利益÷損失）</small></span>
-    <span class="chip">勝率 {m['勝率']:.0%}</span>
-    <span class="chip">最大DD {m['最大ドローダウン']:.1%}</span>
-    <span class="chip">総リターン {m['総リターン']:+.1%}</span>
-    {_fund_chip(pos, fbal)}
-  </div>
-</article>""")
+        _brief = ""
+        if _rr:
+            _w = risk.order_widths(pos, close, stop=st.get("stop"))["損切り幅pips"]
+            _brief = (f'逆指値まで {_w:.0f}pips。届いたら <b>{ui.yen(_rr["リスク額円"])}</b>' if _w is not None else "")
+            if tp_now is not None:
+                _brief += f'<br>終値が {tp_now:.3f}円を{"割ったら" if pos > 0 else "超えたら"}決済（注文は置かない）'
+        sys_cards.append(ui.tile(
+            _tile_cls, name, _badges, html.escape(params), cls, act_disp, pos_html,
+            _rr["含み損益円"] if _rr else None,
+            ui.gauge(pos, st.get("entry"), close, st.get("stop")) if name not in pending else "", _brief,
+            f'<div class="kvs">{kvs}</div>{exit_html}<div class="chips">'
+            f'<span class="chip">15年検証 PF {m["プロフィットファクター"]:.2f}<small>（利益÷損失）</small></span>'
+            f'<span class="chip">勝率 {m["勝率"]:.0%}</span><span class="chip">最大DD {m["最大ドローダウン"]:.1%}</span>'
+            f'<span class="chip">総リターン {m["総リターン"]:+.1%}</span>{_fund_chip(pos, fbal)}</div>',
+            recs.get(name)))
 
     # デイトレ複合時間軸カード（第3システム・毎時エンジンが状態を更新）
     dcfg = cfg.get("デイトレ")
@@ -3439,8 +3446,7 @@ def build():
                                    dmark, dst.get("stop"), tp=dst.get("tp"),
                                    swap_yen=_sy)
             _rr["システム"] = "デイトレ複合時間軸"
-            _rr["検証PF"] = (dres.iloc[-1].get("PF全")
-                            if len(dres) else None)
+            _rr["検証PF"] = ((recs.get("デイトレ複合時間軸") or {}).get("検証") or {}).get("PF")
             rr_rows.append(_rr)
         dparams = html.escape(str(dstatus.get(
             "パラメータ",
@@ -3448,11 +3454,9 @@ def build():
             f" ATR×{dcfg['ATRストップ係数']}")))
         chips = ""
         if len(dres):
-            dr = dres.iloc[-1]
-            chips = (f'<span class="chip">2.8年検証 PF {dr.get("PF全", "－")}<small>（利益÷損失）</small></span>'
-                     f'<span class="chip">勝率 {dr.get("勝率", "－")}</span>'
-                     f'<span class="chip">最大DD {dr.get("最大DD", "－")}</span>'
-                     f'<span class="chip">約{dr.get("頻度_回転毎営業日", "－")}回転/日</span>')
+            _v = (recs.get("デイトレ複合時間軸") or {}).get("検証")
+            # 2027-01-01: 従来は research_intraday_log の最終行（その日の最良候補＝別の設定）を出していた
+            chips = _ver_chips(_v, "約3年")
         try:
             from run_intraday import completion_rate
             _, got, exp = completion_rate()
@@ -3488,16 +3492,21 @@ def build():
             _dtile += " need"
         if dpos:
             _dtile += " side-buy" if dpos > 0 else " side-sell"
-        sys_cards.append(f"""
-<article class="{_dtile}">
-  <div class="tile-h"><h3>デイトレ複合時間軸</h3><span class="badges"><span class="badge pair">USD/JPY</span><span class="badge">毎時判定</span>{trial_tag}</span>
-    <span class="params">{dparams}・指標発表を常時監視</span></div>
-  <div class="tile-s"><div class="action {dcls}">{html.escape(dact_disp)}</div>{dpos_html}</div>
-  <div class="kvs">{dkvs}</div>
-  <div class="tile-meta"><span>最終判定 {upd}</span>{_bar_html(dstatus)}</div>
-  {_stale_note(dstatus, "2時間足")}
-  <div class="chips">{chips}{_fund_chip(dpos, fbal)}</div>
-</article>""")
+        _brief = ""
+        if _rr:
+            _w = risk.order_widths(dpos, float(dstate.get("last_close") or close), stop=dst.get("stop"), tp=dst.get("tp"))
+            _brief = (f'逆指値まで {_w["損切り幅pips"]:.0f}pips。届いたら <b>{ui.yen(_rr["リスク額円"])}</b>'
+                      if _w["損切り幅pips"] is not None else "")
+            if _w["利確幅pips"] is not None and _rr["リワード額円"] is not None:
+                _brief += f'<br>利確まで {_w["利確幅pips"]:.0f}pips。届いたら <b>{ui.yen(_rr["リワード額円"])}</b>'
+        sys_cards.append(ui.tile(
+            _dtile, "デイトレ複合時間軸",
+            f'<span class="badges"><span class="badge pair">USD/JPY</span><span class="badge">毎時判定</span>{trial_tag}</span>',
+            dparams + "・指標発表を常時監視", dcls, dact_disp, dpos_html, _rr["含み損益円"] if _rr else None,
+            ui.gauge(dpos, dst.get("entry"), float(dstate.get("last_close") or close), dst.get("stop"), dst.get("tp")), _brief,
+            f'<div class="kvs">{dkvs}</div><div class="tile-meta"><span>最終判定 {upd}</span>{_bar_html(dstatus)}</div>'
+            f'{_stale_note(dstatus, "2時間足")}<div class="chips">{chips}{_fund_chip(dpos, fbal)}</div>',
+            recs.get("デイトレ複合時間軸")))
 
     # デイトレ15分カード（第4システム・15分ごとエンジンが状態を更新）
     d15cfg = cfg.get("デイトレ15分")
@@ -3529,16 +3538,11 @@ def build():
                                    mark15, d15st.get("stop"),
                                    tp=d15st.get("tp"), swap_yen=_sy)
             _rr["システム"] = "デイトレ15分"
-            _rr["検証PF"] = (d15res.iloc[-1].get("PF全")
-                            if len(d15res) else None)
+            _rr["検証PF"] = ((recs.get("デイトレ15分") or {}).get("検証") or {}).get("PF")
             rr_rows.append(_rr)
         chips15 = ""
         if len(d15res):
-            dr15 = d15res.iloc[-1]
-            chips15 = (f'<span class="chip">3年検証 PF {dr15.get("PF全", "－")}<small>（利益÷損失）</small></span>'
-                       f'<span class="chip">勝率 {dr15.get("勝率", "－")}</span>'
-                       f'<span class="chip">最大DD {dr15.get("最大DD", "－")}</span>'
-                       f'<span class="chip">約{dr15.get("頻度_回転毎営業日", "－")}回転/日</span>')
+            chips15 = _ver_chips((recs.get("デイトレ15分") or {}).get("検証"), "約3年")
         rate15 = d15status.get("テクニカル合議15分") or {}
         rate1h_d = d15status.get("テクニカル合議1時間") or {}
         if rate15:
@@ -3584,16 +3588,21 @@ def build():
             _tile15 += " need"
         if p15:
             _tile15 += " side-buy" if p15 > 0 else " side-sell"
-        sys_cards.append(f"""
-<article class="{_tile15}">
-  <div class="tile-h"><h3>デイトレ15分</h3><span class="badges"><span class="badge pair">USD/JPY</span><span class="badge">15分ごと判定</span>{trial15}</span>
-    <span class="params">{params15}</span></div>
-  <div class="tile-s"><div class="action {cls15}">{html.escape(act15_disp)}</div>{pos15_html}</div>
-  <div class="kvs">{kvs15}</div>
-  <div class="tile-meta"><span>最終判定 {upd15}</span>{_bar_html(d15status)}</div>
-  {_stale_note(d15status, "1時間足")}
-  <div class="chips">{chips15}{_fund_chip(p15, fbal)}</div>
-</article>""")
+        _brief = ""
+        if _rr:
+            _w = risk.order_widths(p15, float(d15state.get("last_close") or close), stop=d15st.get("stop"), tp=d15st.get("tp"))
+            _brief = (f'逆指値まで {_w["損切り幅pips"]:.0f}pips。届いたら <b>{ui.yen(_rr["リスク額円"])}</b>'
+                      if _w["損切り幅pips"] is not None else "")
+            if _w["利確幅pips"] is not None and _rr["リワード額円"] is not None:
+                _brief += f'<br>利確まで {_w["利確幅pips"]:.0f}pips。届いたら <b>{ui.yen(_rr["リワード額円"])}</b>'
+        sys_cards.append(ui.tile(
+            _tile15, "デイトレ15分",
+            f'<span class="badges"><span class="badge pair">USD/JPY</span><span class="badge">15分ごと判定</span>{trial15}</span>',
+            params15, cls15, act15_disp, pos15_html, _rr["含み損益円"] if _rr else None,
+            ui.gauge(p15, d15st.get("entry"), float(d15state.get("last_close") or close), d15st.get("stop"), d15st.get("tp")), _brief,
+            f'<div class="kvs">{kvs15}</div><div class="tile-meta"><span>最終判定 {upd15}</span>{_bar_html(d15status)}</div>'
+            f'{_stale_note(d15status, "1時間足")}<div class="chips">{chips15}{_fund_chip(p15, fbal)}</div>',
+            recs.get("デイトレ15分")))
 
     # リスクリワード管理カード（2026-08-14 ユーザー指示で新設）
     # 「いま各建玉がいくら失いうるか／いくら取りにいけるか」を1枚に集約する。
@@ -3800,7 +3809,7 @@ def build():
                                 equity_now=equity_now, trades=trades)
         curve_dates = [d for d, _ in pts]
         curve = [v for _, v in pts]
-        curve_label = "資産推移（実運用モデル・全4システム）"
+        curve_label = "資産推移（実運用モデル）"
     else:
         init = float(cfg["口座資金_円"])
         merged = eq_ref_curves[0] - init
@@ -3851,6 +3860,11 @@ def build():
 
     # ファンダ・予測研究（research_fundamental.py が書き出すJSON）
     fund_html = ""
+    news_age_d = None
+    try:
+        news_age_d = (datetime.now() - datetime.fromisoformat(str(fnews.get("更新")))).total_seconds() / 86400
+    except (ValueError, TypeError):
+        pass
     fund_stale_days = None  # 2026-09-09: 停止警告を上部バナーにも出すため保持
     if fu:      # 冒頭の _load_fund() で読込済み（fu=定量研究／fnews=ニュース）
         corr_chips = "".join(
@@ -3960,7 +3974,7 @@ def build():
                     vs = "／".join(str(x) for x in v) if isinstance(v, list) else str(v)
                     parts.append(f"<b>{html.escape(k)}</b>: {html.escape(vs)}")
             if parts:
-                guide_html += (f'<div class="fbox guide {gcls}"><div class="l">{ttl}（ファンダ研究が3時間おきに更新）</div>'
+                guide_html += (f'<div class="fbox guide {gcls}"><div class="l">{ttl}</div>'
                                + "<br>".join(parts) + "</div>")
         if guide_html:
             guide_html = f'<div class="guide-row">{guide_html}</div>'
@@ -4013,6 +4027,10 @@ def build():
                     '（3時間おき更新の想定・専任タスクの停止を確認してください）</p>')
         except (ValueError, TypeError):
             pass
+        if news_age_d is not None and news_age_d >= 3:
+            stale_html += (f'<p class="callout alert">含意・次の焦点・スキャル指針・材料は '
+                           f'{html.escape(news_upd)[:16].replace("T", " ")} 時点のものです（{news_age_d:.0f}日前）。'
+                           'いまの相場の判断には使わないでください。</p>')
         try:
             import fund_live                                 # noqa: PLC0415
             live_html = "<br>".join(html.escape(x.strip())
@@ -4035,7 +4053,7 @@ def build():
         fund_html = f"""
 <section class="card span2 fund">
   <div class="card-head"><h3>ファンダメンタルズ</h3>
-    <span class="params">3時間おき更新・本運用は自動昇格方式・定量 {_fund_upd}{_news_upd}</span></div>
+    <span class="params">定量 {_fund_upd}{_news_upd}</span></div>
   {stale_html}
   <p class="regime">{html.escape(str(fu.get("レジーム", "")))}</p>
   {news_top}
@@ -4062,29 +4080,29 @@ def build():
 
     # 2026-10-13: 日付の表示を「10/12」（日足）と「10/12 20:04」（デイトレ）にそろえた
     # （並べ替えのキーは従来どおり先頭の完全な日時）。
-    recs = []
+    logs = []
     for _, r in daily.tail(10).iterrows():
-        recs.append((f"{r['日付']} 08:00", str(r["日付"])[5:10].replace("-", "/"),
+        logs.append((f"{r['日付']} 08:00", str(r["日付"])[5:10].replace("-", "/"),
                      str(r["システム"])[:2], str(r["アクション"]),
                      _stop_disp(r["ストップ"]), f"{float(r['モデル資産']):,.0f}"))
     dlog = _read_csv(R("results", "intraday_log.csv"), ["日時"])
     for _, r in dlog.tail(10).iterrows():
         ts = str(r["日時"]).replace("T", " ")
         stop_s = _stop_disp(r.get("ストップ", ""))
-        recs.append((ts, ts[5:16].replace("-", "/"), "デイ", str(r["アクション"]), stop_s, "—"))
+        logs.append((ts, ts[5:16].replace("-", "/"), "デイ", str(r["アクション"]), stop_s, "—"))
     d15log = _read_csv(R("results", "intraday15_log.csv"), ["日時"])
     for _, r in d15log.tail(10).iterrows():
         ts = str(r["日時"]).replace("T", " ")
         stop_s = _stop_disp(r.get("ストップ", ""))
-        recs.append((ts, ts[5:16].replace("-", "/"), "15分", str(r["アクション"]), stop_s, "—"))
-    recs.sort(key=lambda x: x[0], reverse=True)
+        logs.append((ts, ts[5:16].replace("-", "/"), "15分", str(r["アクション"]), stop_s, "—"))
+    logs.sort(key=lambda x: x[0], reverse=True)
     # 2026-08-14: 「資産」列を廃止した。この列は daily_log の モデル資産（日足2
     # システムだけの旧計算）で、同じ画面上部の モデル資産（全4システム合算・
     # perf.py）と 1,400円ほど食い違い、同じページに違う「資産」が2つ並んで
     # いた。資産の推移は下の「資産推移」カード（perf.equity_curve で統一計算）
     # が正なので、こちらは行動ログに徹する。
     rows_html = ""
-    for _, disp, sys_s, act_s, stop_s, _eq_s in recs[:10]:
+    for _, disp, sys_s, act_s, stop_s, _eq_s in logs[:10]:
         rows_html += (f"<tr><td>{html.escape(disp)}</td>"
                       f"<td>{html.escape(sys_s)}</td>"
                       f"<td>{html.escape(act_s)}</td>"
@@ -4114,27 +4132,9 @@ def build():
     # 2026-10-13: バナーは種類別の色（要作業＝琥珀／なし＝青灰／速報＝点線／警告＝紅）。
     # 件数の数え方は従来どおり。対象の指示書の日付と段階を明記し、「今日の発注」へ飛べる
     # リンクを付ける（リンクの文字は CSS で出すので AI分析の材料には入らない）。
-    _od = (f'・{str(order_json.get("日付", ""))[5:].replace("-", "/")} '
-           f'{order_json.get("段階", "")}分' if order_json else "")
-    eu_need = sum(1 for it in eu_items
-                  if it["cls"] in ("buy", "sell", "gold") and it["act"] != "指示書待ち")
-    _eu_sfx = f'（ユーロドル・クロス円は別に{eu_need}件）' if eu_need else ""
-    if is_flash:
-        banner = ('<div class="banner flash">速報配信中——正式な発注判断は'
-                  '8時すぎの【最終確定】で</div>')
-    elif needs_action and _stale_day:
-        # 指示書が前の日のもの（夜中・土日）。件数は同じ数え方のまま、文言だけ替える
-        _stage = html.escape(str((order_json or {}).get("段階", "")))
-        banner = (f'<div class="banner act">直近の発注作業 {action_count}件'
-                  f'（{_stale_day} {_stage}の指示書の分を含む）— 実施済みなら対応不要。'
-                  f'次の指示書は朝6時台から{_eu_sfx}'
-                  '<a class="go" href="#today" aria-label="直近の発注へ"></a></div>')
-    elif needs_action:
-        banner = (f'<div class="banner act">本日は発注作業があります'
-                  f'（{action_count}件{html.escape(_od)}・下の「今日の発注」どおりに）{_eu_sfx}'
-                  '<a class="go" href="#today" aria-label="今日の発注へ"></a></div>')
-    else:
-        banner = f'<div class="banner ok">本日の発注作業はありません{_eu_sfx}</div>'
+    # 2027-01-01: 作業の有無は「今日の発注」の見出しに一本化した（「作業はありません（ユーロドルは別に1件）」
+    # のように、同じ画面で有る・無いが食い違って読めたため）。ここは警告だけを出す。
+    banner = ""
     # 2026-09-09: ファンダ研究の停止警告が下部セクションに埋もれて気づきにくい
     # ため、上部バナー直後にも短い注意を出す（詳細は下のファンダ・予測研究欄）
     if fund_stale_days is not None:
@@ -4144,6 +4144,9 @@ def build():
     # 2026-10-02: 本日の★5級指標イベントは下部の指示書<pre>に埋もれていて
     # 一目で気づけなかった（NFP等・新規建て自動見送りの根拠）。上部バナーにも
     # 直近1件を出す（取得失敗時は何も出さない＝フェイルオープンを維持）。
+    if news_age_d is not None and news_age_d >= 3:
+        banner += (f'<div class="banner warn">ニュースは{news_age_d:.0f}日前のものです'
+                   '（ファンダの材料・スキャル指針）</div>')
     try:
         ev = events.upcoming_events(24)
     except Exception:
@@ -4162,60 +4165,65 @@ def build():
     # 生成元（Mac／GitHub Actions）。ボードがどちらの系で作られたかを一目で判別する
     # （Mac沈黙時はクラウド補完routineがActions生成のHTMLを同一URLへ公開する設計）
     origin = ("クラウド(GitHub Actions)" if os.environ.get("GITHUB_ACTIONS") == "true"
-              else "Mac")
+              else "Mac" if sys.platform == "darwin" else "クラウド")
 
     # ── 2026-10-13 ビジュアル改修: ページの部品（page の f-string に式を詰め込まない）──
     # 今日の発注（最上段）。ユーロドルは件数に入れず「指示書待ち／要作業」の行だけ足す。
     for it in eu_items:
+        _dec, _pr = it.get("dec", 5), it.get("pair", "eu")
         if it["act"] == "指示書待ち":
-            _st = "wait"
-            _what = "朝6時台の配信で最初の指示書が出ます"   # 札（指示書待ち）と同じ語を重ねない
+            today_rows.append(("wait", _pr, it["name"], "", "", ""))
         elif it["cls"] in ("buy", "sell", "gold"):
-            _st = "act"
-            _what = f'{it["act"]}・{it.get("nm", "ユーロドル")}の指示書（原文）どおりに'
+            # 2027-01-01: 発注データがあれば変更前→変更後の値まで出す（従来は「原文どおりに」だけだった）
+            for _op in it.get("ops") or [None]:
+                _w, _p = (_op_todo(_op, _dec) if _op else
+                          (html.escape(f'{it["act"]}（{it.get("nm", "ユーロドル")}の指示書の原文どおりに）'), ""))
+                today_rows.append(("act", _pr, it["name"], _w, _p, ""))
+        elif it["pos"]:
+            _stp = f'{it["stop"]:.{_dec}f}' if it["stop"] else "未設定"
+            today_rows.append(("none", _pr, it["name"],
+                               html.escape(f'{"買" if it["pos"] > 0 else "売"} {it["units"]:,.0f}通貨・{it["act"]}'),
+                               f'<span class="k">逆指値</span><span class="v">{_stp}</span>', "確認のみ"))
         else:
-            _st = "none"
-            if it["pos"]:
-                _stp = f'{it["stop"]:.{it.get("dec", 5)}f}' if it["stop"] else "（未設定）"
-                _what = (f'{it["act"]}・{"買" if it["pos"] > 0 else "売"} {it["units"]:,.0f}通貨・'
-                         f'逆指値 {_stp} が置かれているか確認')
-            else:
-                _what = f'{it["act"]}（ポジションなし）'
-        _lbl = "確認のみ" if (_st == "none" and it["pos"]) else ""
-        today_rows.append((_st, it.get("pair", "eu"), it["name"], html.escape(_what), "", _lbl))
+            today_rows.append(("none", _pr, it["name"], html.escape(it["act"]), "", ""))
     today_html = _today_html(today_rows, order_json, is_flash, action_count, near_exit,
-                             stale_day=_stale_day, basis_close=close)
+                             stale_day=_stale_day, basis_close=close, recs=recs, tail=delivery)
     # 指示書の原文（pre.order の要素・クラス・本文はそのまま。高さ制限で畳むだけ）
     _order_kind = "速報・参考" if is_flash else "最終確定"
-    order_box = ('<section class="card span2 orderbox" id="order"><div class="card-head">'
-                 '<h3>注文指示書（原文・MATRIX TRADER 転記用）</h3>'
+    order_box = ('<section class="card half orderbox" id="order"><div class="card-head">'
+                 '<h3>ドル円の注文指示書（原文）</h3>'
                  f'<span class="params">{_order_kind}・指標イベント欄含む・日足の欄は朝6〜8時時点の文面'
                  '（デイトレは末尾の最新指示が正）</span></div>'
-                 + _clamp("cl-order", "c-l", f'<pre class="order">{html.escape(order_text)}</pre>',
+                 + _clamp("cl-order", "c-s", f'<pre class="order">{html.escape(order_text)}</pre>',
                           "指示書の全文を表示")
                  + '</section>')
     # ページ内リンクの帯（.grid の外＝AI分析の材料外）
-    _cnt = f'<span class="cnt">{action_count}</span>' if action_count else ""
+    _n_act = sum(1 for r in today_rows if r[0] == "act")
+    _cnt = f'<span class="cnt" id="nav-n">{_n_act}</span>' if _n_act else ""
     _fund_link = '<a href="#g-fund">ファンダ</a>' if fund_html else ""
-    nav_html = (f'<nav class="jump" aria-label="ページ内の移動"><a href="#today">今日の発注{_cnt}</a>'
-                '<a href="#g-pos">ポジション</a><a href="#g-tools">分析・スキャル</a>'
-                f'{_fund_link}<a href="#g-perf">成績</a><a href="#g-log">記録・研究</a><a href="#inbox">💬連絡</a></nav>')
+    nav_html = (f'<nav class="jump" aria-label="表示の切り替え"><a href="#today">今日{_cnt}</a>'
+                '<a href="#g-pos">建玉</a><a href="#g-perf">成績</a><a href="#g-tools">スキャル</a>'
+                f'{_fund_link}<a href="#g-log">記録</a>'
+                '<a href="#inbox">連絡<span class="cnt" id="ib-n" hidden></span></a></nav>')
     fund_head = ('<h2 class="grp" id="g-fund">ファンダ<small>相場の地合い・材料・スキャル指針</small></h2>'
                  if fund_html else "")
     _nsys = len(sys_cards) + len(eu_items)
     # 運用成績と資産推移を1枚に（数字はすべて上で求めた変数を並べるだけ）
     _eq_pct = _eq_diff / _eq_base
     equity_def = (f'<p class="note">※モデル資産＝口座資金{_eq_base:,.0f}円'
-                  '＋累計実現損益＋含み損益（4システム合算・毎回その場で再計算）。</p>')
-    _sysbar_html = (f'<h4 class="fh">システム別の実現損益</h4><ul class="sysbar">{perf_bars}</ul>'
-                    if perf_bars else "")
+                  '＋累計実現損益（全システム）＋ドル円4システムの含み損益。毎回その場で計算し直します。</p>')
     # リスク欄の含み損益（各システムの最新の足で評価）と符号まで違うことがあるため、こちらからも案内する
     _unreal_ref = (f'<br><small>リスク欄の{_rr_unreal:+,.0f}円は各システムの最新の足で評価'
                    '（デイトレ2つは評価時点が新しいため差が出る）</small>'
                    if (open_pos and _rr_unreal is not None) else "")
+    _eu_open = sum(it.get("pnl") or 0 for it in eu_items)
+    if _eu_open:
+        equity_def += (f'<p class="note">※ユーロドル・クロス円の建玉の含み損益 {ui.yen(_eu_open)} は、'
+                       'モデル資産に入れていません。</p>')
+    rec_card = ui.record_card(track, _rr_unreal) if track else ""
     perf_card = (
         '<section class="card span2 perf"><div class="card-head"><h3>運用成績</h3>'
-        '<span class="params">ドル円4システム合算（実現＋含み）・ユーロドルは未計上</span></div>'
+        '<span class="params">実現損益は全システム・含み損益はドル円の4システム</span></div>'
         f'<div class="perf-hero"><div><span class="hero-l">モデル資産</span>'
         f'<b class="hero-v {_eq_cls}">{equity_txt}</b>'
         f'<span class="hero-d {_eq_cls}">開始 {_eq_base:,.0f}円から {_eq_diff:+,.0f}円（{_eq_pct:+.2%}）</span></div>'
@@ -4228,12 +4236,12 @@ def build():
         f'<div class="kpi"><div class="l">PF<br><small>利益÷損失・1超で黒字</small></div><div class="v">{pf}</div></div>'
         f'<div class="kpi"><div class="l">決済取引</div><div class="v">{ntr}</div></div>'
         '</div>'
-        f'{_sysbar_html}{kpi_note}'
+        f'{kpi_note}'
         + _clamp("cl-perf", "c-xs", equity_def + swap_note + curve_def, "数字の出どころを表示")
         + '</section>')
     trades_card = (
         '<section class="card span2"><div class="card-head"><h3>決済履歴</h3>'
-        '<span class="params">ドル円4システム・新しい順・直近12件</span></div>'
+        '<span class="params">全システム・新しい順・直近12件</span></div>'
         + _clamp("cl-trades", "c-s",
                  '<div class="tablewrap sticky1"><table>'
                  '<tr><th>決済</th><th>システム</th><th>売買/数量</th><th class="n">建値→決済値</th>'
@@ -4253,16 +4261,21 @@ def build():
     # 2026-10-13: CSS は BOARD_CSS（ページ全体）＋ ANALYSIS_CSS（分析・スキャル欄）。
     # 書体は Google Fonts（公開先の CSP で許可済み）から数字用の IBM Plex Mono と、
     # 指示書の原文用の BIZ UDGothic だけを読む（読めなくても標準書体で崩れない）。
-    page = f"""<title>FXドル円 運用ボード</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=IBM+Plex+Mono:wght@500;600&display=swap">
+    # 2027-01-01: 公開に使う道具によって外枠（doctype など）を付けないものがあるため、完全な1枚のHTMLで書き出す
+    page = f"""<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FXドル円 運用ボード</title>
+<meta name="claude:search" content="FX（ドル円・ユーロドル・ユーロ円・ポンド円）の運用ボード。今日の発注と入力する値、保有中の建玉の位置と逆指値、実績と検証の照合、スキャルピングのチャートとシグナル、ファンダの材料、決済履歴、タスクへの連絡欄をタブで切り替えて見る。白地に青の落ち着いたダッシュボード。トレード日誌・売買管理表。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+Mono&display=swap">
 <style>
 {BOARD_CSS}
 {ANALYSIS_CSS}
 </style>
+</head><body>
 <div class="wrap">
 <header class="top">
   <div class="top-id"><h1>FX運用ボード<small>ドル円・ユーロドル・ユーロ円・ポンド円</small></h1>
-    <span class="meta"><span class="upd">更新 {datetime.now():%Y-%m-%d %H:%M}</span>｜生成元: {origin}</span></div>
+    <span class="meta"><span class="upd">更新 {datetime.now():%Y-%m-%d %H:%M}</span><span id="ago"></span>｜生成元: {origin}</span></div>
   <div class="inst-row">
     <div class="inst" data-pair="usdjpy" data-dec="3" data-close="{close:.3f}"><span class="inst-l">ドル円 USD/JPY</span><span class="rate">{close:.3f}<small>円</small></span><span class="inst-n">日足終値</span></div>
     {eu_head}
@@ -4271,9 +4284,8 @@ def build():
     <div class="inst eq"><span class="inst-l">モデル資産</span><b class="eqv">{equity_txt}</b><span class="d {_eq_cls}">{_eq_diff:+,.0f}円（{_eq_pct:+.2%}）</span></div>
   </div>
   <div class="live-bar"><button class="abtn live" id="live-btn" type="button">現在価格に更新</button><span class="meta-s" id="live-st">表示中の価格は日足終値（ボード作成時点）</span></div>
-  {delivery}
-  <p class="meta-s">配信は朝6・7・8時台の3回＋デイトレ毎時判定｜運用先: MATRIX TRADER（発注は手動）</p>
 </header>
+<p class="callout alert" id="fresh" hidden></p>
 {banner}
 {nav_html}
 <div class="grid">
@@ -4281,19 +4293,20 @@ def build():
 {order_box}
 {eu_order_html}
 {yp_order_html}
+{ANALYSIS_CARD}
 <h2 class="grp" id="g-pos">ポジションとリスク<small>保有中の建玉・{_nsys}システムの状態</small></h2>
 {rr_card}
 {''.join(sys_cards)}
 {eu_op_html}
 {yp_op_html}
-<h2 class="grp" id="g-tools">分析・スキャル<small>ボタンで動く道具</small></h2>
-{ANALYSIS_CARD}
+<h2 class="grp" id="g-perf">成績<small>モデル資産・勝率・決済履歴</small></h2>
+{rec_card}
+{perf_card}
+{trades_card}
+<h2 class="grp" id="g-tools">スキャルピング<small>シグナル・チャート・参考の案</small></h2>
 {scalp_card}
 {fund_head}
 {fund_html}
-<h2 class="grp" id="g-perf">成績<small>モデル資産・勝率・決済履歴</small></h2>
-{perf_card}
-{trades_card}
 <h2 class="grp" id="g-log">記録・研究<small>ユーロドル研究・ユーロ円研究・ポンド円研究・直近の記録・研究ログ</small></h2>
 {eu_res_html}
 {ej_res_html}
@@ -4307,9 +4320,9 @@ def build():
 </section>
 {research_card}
 </div>
-<style>{INBOX_CSS}</style>
+<style>{INBOX_CSS}{ui.UI_CSS}</style>
 {INBOX_HTML}
-<footer>発注はMATRIX TRADERで本人が手動で行う（JFXはEA・自動売買禁止）。逆指値は建玉と必ずセット。
+<footer>配信は朝6・7・8時台の3回と、デイトレの毎時・15分ごとの判定。発注はMATRIX TRADERで本人が手動で行う（JFXはEA・自動売買禁止）。逆指値は建玉と必ずセット。
 検証値は過去データによるもので将来の成果を保証しない。高重要度指標イベント日は新規建てを自動見送り。
 本ページは情報提供であり投資助言ではない。</footer>
 </div>
@@ -4317,7 +4330,9 @@ def build():
 {scalp_data_html}
 {ANALYSIS_JS}
 {LIVE_JS}
+{ui.UI_JS}
 {INBOX_JS}
+</body></html>
 """
     os.makedirs(os.path.dirname(OUT_HTML), exist_ok=True)
     with open(OUT_HTML, "w", encoding="utf-8") as f:

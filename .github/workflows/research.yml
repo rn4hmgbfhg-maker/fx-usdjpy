@@ -67,5 +67,11 @@ jobs:
             echo "変更なし"
           else
             git commit -m "research $(TZ=Asia/Tokyo date +'%F JST')"
-            git push
+            # 2027-01-01: 15分ごとの signals と push がぶつかると研究結果を捨てていた（直近8回中3回）
+            for i in 1 2 3 4 5; do
+              if git pull --rebase -X theirs -q origin main && git push -q; then exit 0; fi
+              git rebase --abort 2>/dev/null || true
+              echo "push 再試行 $i"; sleep 5
+            done
+            echo "::error::研究結果を push できませんでした"; exit 1
           fi
