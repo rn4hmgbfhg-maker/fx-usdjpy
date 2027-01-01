@@ -1,6 +1,6 @@
 {
- "date": "2027-01-01",
- "at": "2027-01-01 07:04",
+ "date": "2027-01-02",
+ "at": "2027-01-02 07:04",
  "pairs": {
   "USDJPY": {
    "adopt": true,
@@ -10,13 +10,13 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.567,
-   "win_lo": 0.392,
-   "win_hi": 0.726,
-   "pf": 1.59,
-   "robust": 1.21,
+   "win": 0.533,
+   "win_lo": 0.361,
+   "win_hi": 0.698,
+   "pf": 1.49,
+   "robust": 1.07,
    "n": 30,
-   "date": "2027-01-01"
+   "date": "2027-01-02"
   },
   "EURJPY": {
    "adopt": true,
@@ -28,29 +28,29 @@
    "good_hours": [
     1
    ],
-   "win": 0.295,
-   "win_lo": 0.196,
-   "win_hi": 0.419,
-   "pf": 1.11,
+   "win": 0.3,
+   "win_lo": 0.199,
+   "win_hi": 0.425,
+   "pf": 1.14,
    "robust": 1.09,
-   "n": 61,
-   "date": "2027-01-01"
+   "n": 60,
+   "date": "2027-01-02"
   },
   "GBPJPY": {
    "adopt": false,
-   "method": "range_brk",
+   "method": "ema_pull",
    "sl_k": 1.5,
    "tp_k": 1.0,
-   "hold": 32,
+   "hold": 16,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.409,
-   "win_lo": 0.342,
-   "win_hi": 0.48,
-   "pf": 0.84,
-   "robust": 0.84,
-   "n": 193,
-   "date": "2027-01-01"
+   "win": 0.42,
+   "win_lo": 0.335,
+   "win_hi": 0.51,
+   "pf": 0.85,
+   "robust": 0.83,
+   "n": 119,
+   "date": "2027-01-02"
   },
   "AUDJPY": {
    "adopt": false,
@@ -60,13 +60,13 @@
    "hold": 32,
    "trend_only": false,
    "good_hours": [],
-   "win": 0.411,
-   "win_lo": 0.334,
-   "win_hi": 0.494,
-   "pf": 0.9,
-   "robust": 0.9,
-   "n": 141,
-   "date": "2027-01-01"
+   "win": 0.407,
+   "win_lo": 0.329,
+   "win_hi": 0.49,
+   "pf": 0.89,
+   "robust": 0.87,
+   "n": 140,
+   "date": "2027-01-02"
   },
   "NZDJPY": {
    "adopt": false,
@@ -76,13 +76,13 @@
    "hold": 16,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.413,
-   "win_lo": 0.283,
-   "win_hi": 0.557,
-   "pf": 1.05,
-   "robust": 0.77,
-   "n": 46,
-   "date": "2027-01-01"
+   "win": 0.409,
+   "win_lo": 0.277,
+   "win_hi": 0.556,
+   "pf": 1.04,
+   "robust": 0.74,
+   "n": 44,
+   "date": "2027-01-02"
   },
   "CADJPY": {
    "adopt": false,
@@ -98,7 +98,7 @@
    "pf": 0.88,
    "robust": 0.75,
    "n": 38,
-   "date": "2027-01-01"
+   "date": "2027-01-02"
   },
   "CHFJPY": {
    "adopt": false,
@@ -114,7 +114,7 @@
    "pf": 1.06,
    "robust": 0.96,
    "n": 75,
-   "date": "2027-01-01"
+   "date": "2027-01-02"
   },
   "EURUSD": {
    "adopt": false,
@@ -124,13 +124,13 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.437,
-   "win_lo": 0.345,
-   "win_hi": 0.533,
-   "pf": 0.96,
-   "robust": 0.94,
-   "n": 103,
-   "date": "2027-01-01"
+   "win": 0.441,
+   "win_lo": 0.349,
+   "win_hi": 0.538,
+   "pf": 0.98,
+   "robust": 0.96,
+   "n": 102,
+   "date": "2027-01-02"
   },
   "GBPUSD": {
    "adopt": false,
@@ -140,13 +140,13 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.474,
-   "win_lo": 0.378,
-   "win_hi": 0.573,
-   "pf": 1.08,
-   "robust": 1.0,
-   "n": 97,
-   "date": "2027-01-01"
+   "win": 0.469,
+   "win_lo": 0.374,
+   "win_hi": 0.567,
+   "pf": 1.07,
+   "robust": 1.02,
+   "n": 98,
+   "date": "2027-01-02"
   },
   "AUDUSD": {
    "adopt": false,
@@ -156,13 +156,13 @@
    "hold": 32,
    "trend_only": true,
    "good_hours": [],
-   "win": 0.437,
-   "win_lo": 0.337,
+   "win": 0.435,
+   "win_lo": 0.335,
    "win_hi": 0.541,
-   "pf": 0.95,
-   "robust": 0.89,
-   "n": 87,
-   "date": "2027-01-01"
+   "pf": 0.94,
+   "robust": 0.93,
+   "n": 85,
+   "date": "2027-01-02"
   },
   "EURGBP": {
    "adopt": false,
@@ -178,17 +178,17 @@
    "pf": 0.85,
    "robust": 0.75,
    "n": 89,
-   "date": "2027-01-01"
+   "date": "2027-01-02"
   }
  },
  "gate": {
   "USDJPY": {
-   "n": 2,
-   "win": 0.5,
-   "pips": 2.2,
-   "yen": 220,
-   "pf": 1.21,
-   "pred": 0.518,
+   "n": 3,
+   "win": 0.333,
+   "pips": 1.4,
+   "yen": 140,
+   "pf": 1.13,
+   "pred": 0.505,
    "ok": false
   },
   "EURJPY": {
@@ -244,20 +244,20 @@
    "ok": false
   },
   "AUDUSD": {
-   "n": 21,
-   "win": 0.429,
-   "pips": 1.0,
-   "yen": 163,
-   "pf": 1.02,
-   "pred": 0.489,
-   "ok": false
+   "n": 19,
+   "win": 0.474,
+   "pips": 10.6,
+   "yen": 1723,
+   "pf": 1.19,
+   "pred": 0.494,
+   "ok": true
   },
   "EURGBP": {
    "n": 0,
    "ok": false
   }
  },
- "calib": 0.956,
+ "calib": 0.965,
  "guard": {
   "state": "通常",
   "reason": "今月の記録 +0.0 pips"
